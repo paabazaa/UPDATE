@@ -58,7 +58,7 @@ function validateQuote(model) {
   if (!model.lines.length) errors.lines = "Add at least one item.";
   model.lines.forEach((line, index) => {
     if (!line.ref) errors["line" + index] = "Choose a product, system, service or programme.";
-    if (!/^[1-9]\d*$/.test(String(line.qty || "").trim())) errors["qty" + index] = "Enter a whole number of 1 or more.";
+    if (!/^[1-9]\d{0,2}$/.test(String(line.qty || "").trim())) errors["qty" + index] = "Enter a whole number from 1 to 999.";
     if (String(line.note || "").trim().length > 240) errors["note" + index] = "Keep this note under 240 characters.";
   });
   if (String(fields.name || "").trim().length < 2) errors.name = "Please tell us your name.";
@@ -84,7 +84,7 @@ function quoteLinesHtml(model) {
     </div>
     <div class="fld">
       <label for="qty-${index}">Quantity <span class="req">*</span></label>
-      <input id="qty-${index}" name="qty" inputmode="numeric" maxlength="6" value="${escapeHtml(line.qty || "")}">
+      <input id="qty-${index}" name="qty" inputmode="numeric" maxlength="3" value="${escapeHtml(line.qty || "")}">
       ${state.errors["qty" + index] ? `<p class="err">${escapeHtml(state.errors["qty" + index])}</p>` : ""}
     </div>
     <div class="fld">

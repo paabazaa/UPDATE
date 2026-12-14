@@ -2,7 +2,15 @@
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CONTACT_METHODS = ["Email", "Phone", "Telephone", "Either"];
 
-export const text = (value, max) => String(value ?? "").trim().slice(0, max);
+// Every free-text field goes through here. HTML tags and control characters are removed before anything is stored, so a name
+// or message can never carry a script into an email, a page or a staff screen. The site also escapes text when it shows it.
+export const stripMarkup = value => String(value ?? "")
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+  .replace(/<[^>]*>?/g, "")
+  .replace(/[<>]/g, "");
+export const text = (value, max) => stripMarkup(value).trim().slice(0, max);
+// The most of one item a single quote line may ask for. Bigger orders are agreed with the team.
+export const MAX_QUANTITY = 999;
 export const normaliseEmail = value => text(value, 254).toLowerCase();
 export const isEmail = value => EMAIL.test(value);
 
@@ -70,7 +78,7 @@ export function cleanQuote(record) {
     const quantity = Number(line && line.quantity);
     const ref = text(line && line.ref, 120);
     if (!ref) return fail("Choose a product, system, service or programme for every line.");
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999999) return fail("Enter a whole number of 1 or more for every quantity.");
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) return fail(`Enter a whole number from 1 to ${MAX_QUANTITY} for every quantity.`);
     lines.push({ref, name: text(line.name, 255) || ref, quantity, note: text(line.note, 240)});
   }
   return {value: {lines, contact: contact.value, requirements: text(input.requirements, 2000)}};
