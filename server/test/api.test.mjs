@@ -566,11 +566,11 @@ test("SQL-looking input is treated as plain text", async () => {
   await s.close();
 });
 
-test("script tags in submitted text are stored as plain text and never run as code on the server side", async () => {
+test("script tags in submitted text are removed before saving and the reply is never treated as a page", async () => {
   const s = await start(); const api = s.client();
   const r = await api("POST", "/api/auth/signup", {...signupBody(), name: "<script>alert(1)</script>"});
   assert.equal(r.status, 201);
-  assert.equal(r.data.user.name, "<script>alert(1)</script>");
+  assert.equal(r.data.user.name, "alert(1)");
   assert.match(r.headers.get("content-type"), /^application\/json/);
   assert.equal(r.headers.get("x-content-type-options"), "nosniff");
   await s.close();
@@ -666,5 +666,61 @@ test("the password reset email is queued, and the answer does not wait for it", 
   assert.equal(answered.status, 200);
   await new Promise(r => setTimeout(r, 50));
   assert.ok(s.outbox.some(m => /Reset your SURGICISS password/.test(m.subject)));
+  await s.close();
+});
+
+// The four critical remediations: mass assignment, markup in text, password reset limits, quantity limits.
+test("mass assignment: extra fields sent to signup or profile update are ignored", async () => {
+  const s = await start(); const api = s.client();
+  const made = await api("POST", "/api/auth/signup", {...signupBody(), id: "attacker-id", email_verified: 1, password_hash: "x", role: "admin", created_at: "2000-01-01"});
+  assert.equal(made.status, 201);
+  const before = s.db.sqlite.prepare("SELECT * FROM users WHERE email = ?").get("ama@example.com");
+  assert.notEqual(before.id, "attacker-id");
+  assert.notEqual(before.password_hash, "x");
+  const update = await api("PATCH", "/api/auth/profile", {name: "Ama M.", id: "other", email: "evil@example.com", email_verified: 1, password_hash: "y", role: "admin"});
+  assert.equal(update.status, 200);
+  const after = s.db.sqlite.prepare("SELECT * FROM users WHERE id = ?").get(before.id);
+  assert.equal(after.email, "ama@example.com");
+  assert.equal(after.password_hash, before.password_hash);
+  assert.equal(after.email_verified, before.email_verified);
+  assert.equal(after.name, "Ama M.");
+  await s.close();
+});
+
+test("markup is stripped from names, messages and requirements before saving", async () => {
+  const s = await start(); const api = s.client();
+  const made = await api("POST", "/api/auth/signup", {...signupBody(), name: "Ama <script>alert(1)</script>Mensah", organisation: "<img src=x onerror=alert(1)>Korle Bu"});
+  assert.equal(made.status, 201);
+  assert.ok(!/[<>]/.test(made.data.user.name + made.data.user.organisation), JSON.stringify(made.data.user));
+  assert.equal(made.data.user.organisation, "Korle Bu");
+  const enquiry = {...enquiryRecord, message: "Hello <b onmouseover=alert(1)>there</b> please call me.", contact: {...enquiryRecord.contact, name: "Kofi<script>"}};
+  const sent = await api("POST", "/api/submissions", {kind: "enquiry", record: enquiry});
+  assert.equal(sent.status, 201);
+  const stored = (await api("GET", "/api/me/records")).data;
+  assert.ok(!/[<>]/.test(JSON.stringify(stored)), JSON.stringify(stored));
+  // Plain apostrophes and ampersands are kept as typed, not turned into codes.
+  const apos = await api("PATCH", "/api/auth/profile", {name: "Kofi O'Brien & Sons"});
+  assert.equal(apos.data.user.name, "Kofi O'Brien & Sons");
+  await s.close();
+});
+
+test("password reset: a person cannot be flooded with reset emails", async () => {
+  const s = await start(); const api = s.client();
+  await api("POST", "/api/auth/signup", signupBody());
+  const guest = s.client();
+  const codes = [];
+  for (let i = 0; i < 4; i++) codes.push((await guest("POST", "/api/auth/forgot", {email: "ama@example.com"})).status);
+  assert.deepEqual(codes, [200, 200, 200, 429]);
+  assert.ok(s.outbox.filter(m => m.to === "ama@example.com" && /Reset/.test(m.subject)).length <= 3);
+  await s.close();
+});
+
+test("quotes: quantity must be a whole number from 1 to 999", async () => {
+  const s = await start(); const api = s.client();
+  await api("POST", "/api/auth/signup", signupBody());
+  const send = quantity => api("POST", "/api/submissions", {kind: "quote", record: {...quoteRecord(), lines: [{ref: "product:master-wrap", name: "Master Wrap", quantity, note: ""}]}});
+  for (const bad of [0, -1, 1.5, 1000, 999999, "abc", null, "1e3x"]) assert.equal((await send(bad)).status, 400, String(bad));
+  assert.equal((await send(999)).status, 201);
+  assert.equal((await send(1)).status, 201);
   await s.close();
 });
