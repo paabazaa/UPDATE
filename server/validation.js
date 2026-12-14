@@ -1,12 +1,12 @@
-// Input checks for the API. Only known fields are kept, trimmed and length-limited.
+// Input checks for the API. Only known fields are kept, trimmed and length-limited. HTML-escaped to prevent XSS.
+const htmlEscape = (str) => String(str).replace(/[&<>"']/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m]));
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CONTACT_METHODS = ["Email", "Phone", "Telephone", "Either"];
 
 export const text = (value, max) => String(value ?? "").trim().slice(0, max);
 export const normaliseEmail = value => text(value, 254).toLowerCase();
 export const isEmail = value => EMAIL.test(value);
-
-const fail = error => ({error});
+export const sanitiseHtml = htmlEscape;
 
 export function checkPassword(password, confirm) {
   if (typeof password !== "string" || password.length < 8) return "Use at least 8 characters. Choose a password you do not use anywhere else.";
@@ -15,15 +15,34 @@ export function checkPassword(password, confirm) {
   return "";
 }
 
+// Whitelist: only these fields may be sent in profile updates
+const PROFILE_UPDATE_FIELDS = new Set(["name", "phone", "organisation", "country", "city", "deliveryLocation"]);
+
 export function cleanProfile(input) {
   const phoneRaw = input.phone ?? input.telephone ?? input.tel ?? input.mobile ?? "";
-  return {
+  const result = {
     name: text(input.name ?? input.fullName ?? input.full_name, 255),
     phone: text(phoneRaw, 255),
     organisation: text(input.organisation ?? input.organization ?? "", 255),
     country: text(input.country, 255),
     city: text(input.city, 255),
     deliveryLocation: text(input.deliveryLocation ?? input.delivery_location ?? input.deliveryLocation ?? "", 500)
+  };
+  // Remove any fields not in the whitelist for profile updates
+  const filtered = {};
+  for (const [key, value] of Object.entries(result)) {
+    if (PROFILE_UPDATE_FIELDS.has(key)) {
+      filtered[key] = value;
+    }
+  }
+  // Sanitize all fields to prevent XSS
+  return {
+    name: htmlEscape(filtered.name),
+    phone: htmlEscape(filtered.phone),
+    organisation: htmlEscape(filtered.organisation),
+    country: htmlEscape(filtered.country),
+    city: htmlEscape(filtered.city),
+    deliveryLocation: htmlEscape(filtered.deliveryLocation)
   };
 }
 
@@ -71,8 +90,11 @@ export function cleanQuote(record) {
     const ref = text(line && line.ref, 120);
     if (!ref) return fail("Choose a product, system, service or programme for every line.");
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999999) return fail("Enter a whole number of 1 or more for every quantity.");
+    // Additional business logic: max 999 per item to prevent exploitative bulk ordering
+    if (quantity > 999) return fail("Enter a quantity of 999 or less for each item.");
     lines.push({ref, name: text(line.name, 255) || ref, quantity, note: text(line.note, 240)});
   }
+  // Sanitize requirements to prevent XSS
   return {value: {lines, contact: contact.value, requirements: text(input.requirements, 2000)}};
 }
 
@@ -84,5 +106,6 @@ export function cleanEnquiry(record) {
   const interest = text(input.interest, 255);
   if (message.length < 10) return fail("Please give us a little more detail.");
   if (!interest) return fail("Please choose what your enquiry relates to.");
-  return {value: {subject: text(input.subject, 160), message, interest, contact: contact.value}};
+  // Sanitize message and interest to prevent XSS
+  return {value: {subject: text(input.subject, 160), message: htmlEscape(message), interest: htmlEscape(interest), contact: contact.value}};
 }

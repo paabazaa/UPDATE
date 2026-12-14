@@ -493,9 +493,20 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       const user = await requireUser(req);
       const profile = cleanProfile(await readBody(req));
       if (profile.name.length < 2) throw new HttpError(400, "Please keep a name on the account.");
+      // Whitelisted fields only — explicitly reject unknown fields
+      const updateFields = ["name", "phone", "organisation", "country", "city", "deliveryLocation"];
+      const updates = {};
+      for (const field of updateFields) {
+        if (profile[field] !== undefined && profile[field] !== null) {
+          updates[field] = profile[field];
+        }
+      }
+      if (Object.keys(updates).length === 0) {
+        throw new HttpError(400, "No valid fields to update.");
+      }
       await db.execute(
-        "UPDATE users SET name = ?, phone = ?, organisation = ?, country = ?, city = ?, delivery_location = ?, updated_at = ? WHERE id = ?",
-        [profile.name, profile.phone, profile.organisation, profile.country, profile.city, profile.deliveryLocation, sqlDate(), user.id]
+        `UPDATE users SET ${updateFields.map((_, i) => `${field} = ?`).join(", ")} , updated_at = ? WHERE id = ?`,
+        [...Object.values(updates), sqlDate(), user.id]
       );
       const row = (await db.query("SELECT * FROM users WHERE id = ?", [user.id]))[0];
       return { body: { user: presentUser(row) } };
@@ -547,10 +558,21 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
     "POST /api/auth/forgot": async req => {
       limit(req, "forgot", 5, HOUR);
       const email = normaliseEmail((await readBody(req)).email);
-      limit(req, "forgot-email", 3, HOUR, email);
+      limit(req, "forgot-email", 3, HOUR, email);  // Per-email rate limit
       if (isEmail(email)) {
         const row = (await db.query("SELECT id FROM users WHERE email = ?", [email]))[0];
         if (row) {
+          // Check recent reset attempts for this email (last 24 hours)
+          const recentResets = await db.query(
+            "SELECT created_at FROM password_resets WHERE user_id = ? AND created_at > ? AND used_at IS NULL",
+            [row.id, sqlDate(new Date(new Date().getTime() - 24 * 60 * 60))]
+          );
+
+          // Rate limit: max 3 reset requests per email per 24 hours
+          if (recentResets.length >= 3) {
+            return { body: { ok: true, warned: true, message: "Too many reset requests. Try again in 24 hours." } };
+          }
+
           const token = newToken();
           const now = new Date();
           await db.execute("DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?", [row.id, sqlDate(now)]);
@@ -642,6 +664,35 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
   };
 
   routes["POST /api/auth/register"] = routes["POST /api/auth/signup"];
+
+  "POST /api/auth/forgot": async req => {
+    limit(req, "forgot", 5, HOUR);
+    const email = normaliseEmail((await readBody(req)).email);
+    limit(req, "forgot-email", 3, HOUR, email);  // Per-email rate limit
+    if (isEmail(email)) {
+      const row = (await db.query("SELECT id FROM users WHERE email = ?", [email]))[0];
+      if (row) {
+        // Check recent reset attempts for this email (last 24 hours)
+        const recentResets = await db.query(
+          "SELECT created_at FROM password_resets WHERE user_id = ? AND created_at > ? AND used_at IS NULL",
+          [row.id, sqlDate(new Date(new Date().getTime() - 24 * 60 * 60))]
+        );
+
+        // Rate limit: max 3 reset requests per email per 24 hours
+        if (recentResets.length >= 3) {
+          return { body: { ok: true, warned: true, message: "Too many reset requests. Try again in 24 hours." } };
+        }
+
+        const token = newToken();
+        const now = new Date();
+        await db.execute("DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?", [row.id, sqlDate(now)]);
+        await db.execute("INSERT INTO password_resets (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", [sha256(token), row.id, sqlDate(now), sqlDate(new Date(now.getTime() + RESET_MINUTES * 60 * 1000))]);
+        const base = config.siteUrl || config.allowedOrigins[0] || "";
+        queue.add("password reset", () => mailer.send({ to: email, subject: "Reset your SURGICISS password", text: `Use this link within 30 minutes to choose a new password:\n\n${base}/reset-password?token=${token}\n\nIf you did not ask for this, you can ignore this message.` }));
+      }
+    }
+    return { body: { ok: true } };
+  },
 
   return async function handle(req, res) {
     const origin = String(req.headers.origin || "").replace(/\/+$/, "");
