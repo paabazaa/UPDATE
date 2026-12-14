@@ -4,8 +4,8 @@ const CONTACT_METHODS = ["Email", "Phone", "Telephone", "Either"];
 
 // Every free-text field goes through here. HTML tags and control characters are removed before anything is stored, so a name
 // or message can never carry a script into an email, a page or a staff screen. The site also escapes text when it shows it.
-export const stripMarkup = value => String(value ?? "")
-  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+const isControl = ch => { const c = ch.charCodeAt(0); return (c < 32 && c !== 9 && c !== 10 && c !== 13) || c === 127; };
+export const stripMarkup = value => Array.from(String(value ?? "")).filter(ch => !isControl(ch)).join("")
   .replace(/<[^>]*>?/g, "")
   .replace(/[<>]/g, "");
 export const text = (value, max) => stripMarkup(value).trim().slice(0, max);
