@@ -548,6 +548,7 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       limit(req, "forgot", 5, HOUR);
       const email = normaliseEmail((await readBody(req)).email);
       limit(req, "forgot-email", 3, HOUR, email);
+      limit(req, "forgot-day", 6, 24 * HOUR, email);
       if (isEmail(email)) {
         const row = (await db.query("SELECT id FROM users WHERE email = ?", [email]))[0];
         if (row) {
