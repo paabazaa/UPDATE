@@ -1,15 +1,20 @@
 // Input checks for the API. Only known fields are kept, trimmed and length-limited. HTML-escaped to prevent XSS.
-const htmlEscape = (str) => String(str).replace(/[&<>"']/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m]));
+const htmlEscape = (str) =>
+  String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CONTACT_METHODS = ["Email", "Phone", "Telephone", "Either"];
 
-export const text = (value, max) => String(value ?? "").trim().slice(0, max);
-export const normaliseEmail = value => text(value, 254).toLowerCase();
-export const isEmail = value => EMAIL.test(value);
+export const text = (value, max) =>
+  String(value ?? "")
+    .trim()
+    .slice(0, max);
+export const normaliseEmail = (value) => text(value, 254).toLowerCase();
+export const isEmail = (value) => EMAIL.test(value);
 export const sanitiseHtml = htmlEscape;
 
 export function checkPassword(password, confirm) {
-  if (typeof password !== "string" || password.length < 8) return "Use at least 8 characters. Choose a password you do not use anywhere else.";
+  if (typeof password !== "string" || password.length < 8)
+    return "Use at least 8 characters. Choose a password you do not use anywhere else.";
   if (password.length > 128) return "Use no more than 128 characters for the password.";
   if (confirm !== undefined && password !== confirm) return "The two passwords do not match.";
   return "";
@@ -55,10 +60,10 @@ export function cleanSignup(input) {
   const confirmVal = input.confirm ?? input.confirmPassword ?? input.confirm_password ?? input.confirmPass ?? "";
   const passwordProblem = checkPassword(input.password, confirmVal);
   if (passwordProblem) return fail(passwordProblem);
-  return {value: {...profile, email, password: input.password}};
+  return { value: { ...profile, email, password: input.password } };
 }
 
-function cleanContact(input, {needDelivery}) {
+function cleanContact(input, { needDelivery }) {
   const contact = input && typeof input === "object" ? input : {};
   const phoneRaw = contact.phone ?? contact.telephone ?? "";
   const clean = {
@@ -76,12 +81,12 @@ function cleanContact(input, {needDelivery}) {
   if (clean.organisation.length < 2) return fail("Please tell us which organisation you represent.");
   if (clean.country.length < 2) return fail("Please enter your country.");
   if (needDelivery && clean.deliveryLocation.length < 2) return fail("Please say where the items are needed.");
-  return {value: clean};
+  return { value: clean };
 }
 
 export function cleanQuote(record) {
   const input = record && typeof record === "object" ? record : {};
-  const contact = cleanContact(input.contact, {needDelivery: true});
+  const contact = cleanContact(input.contact, { needDelivery: true });
   if (contact.error) return contact;
   if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 50) return fail("Add between 1 and 50 items.");
   const lines = [];
@@ -89,23 +94,26 @@ export function cleanQuote(record) {
     const quantity = Number(line && line.quantity);
     const ref = text(line && line.ref, 120);
     if (!ref) return fail("Choose a product, system, service or programme for every line.");
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999999) return fail("Enter a whole number of 1 or more for every quantity.");
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999999)
+      return fail("Enter a whole number of 1 or more for every quantity.");
     // Additional business logic: max 999 per item to prevent exploitative bulk ordering
     if (quantity > 999) return fail("Enter a quantity of 999 or less for each item.");
-    lines.push({ref, name: text(line.name, 255) || ref, quantity, note: text(line.note, 240)});
+    lines.push({ ref, name: text(line.name, 255) || ref, quantity, note: text(line.note, 240) });
   }
   // Sanitize requirements to prevent XSS
-  return {value: {lines, contact: contact.value, requirements: text(input.requirements, 2000)}};
+  return { value: { lines, contact: contact.value, requirements: text(input.requirements, 2000) } };
 }
 
 export function cleanEnquiry(record) {
   const input = record && typeof record === "object" ? record : {};
-  const contact = cleanContact(input.contact, {needDelivery: false});
+  const contact = cleanContact(input.contact, { needDelivery: false });
   if (contact.error) return contact;
   const message = text(input.message, 2000);
   const interest = text(input.interest, 255);
   if (message.length < 10) return fail("Please give us a little more detail.");
   if (!interest) return fail("Please choose what your enquiry relates to.");
   // Sanitize message and interest to prevent XSS
-  return {value: {subject: text(input.subject, 160), message: htmlEscape(message), interest: htmlEscape(interest), contact: contact.value}};
+  return {
+    value: { subject: text(input.subject, 160), message: htmlEscape(message), interest: htmlEscape(interest), contact: contact.value }
+  };
 }
