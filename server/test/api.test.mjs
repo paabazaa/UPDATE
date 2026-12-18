@@ -724,3 +724,15 @@ test("quotes: quantity must be a whole number from 1 to 999", async () => {
   assert.equal((await send(1)).status, 201);
   await s.close();
 });
+
+test("rate limits cannot be dodged by faking X-Forwarded-For or by changing address", async () => {
+  const s = await start({TRUST_PROXY: "true"}); const api = s.client();
+  await api("POST", "/api/auth/signup", signupBody());
+  const guess = async fake => (await s.client()("POST", "/api/auth/login", {email: "ama@example.com", password: "wrong password 1"}, {"X-Forwarded-For": `${fake}, 203.0.113.9`})).status;
+  const codes = [];
+  for (let i = 0; i < 7; i++) codes.push(await guess(`10.0.0.${i}`));
+  assert.deepEqual(codes.slice(0, 5), [401, 401, 401, 401, 401]);
+  assert.equal(codes[5], 429);
+  assert.equal(codes[6], 429);
+  await s.close();
+});

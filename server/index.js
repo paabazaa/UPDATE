@@ -2,6 +2,7 @@ import http from "node:http";
 import path from "node:path";
 import fs from "node:fs";
 import { loadEnvFile } from "./env.js";
+import { forwardedAddress } from "./clientip.js";
 import { createApp } from "./app.js";
 import { createDatabase } from "./db.js";
 import { loadConfig } from "./config.js";
@@ -90,7 +91,7 @@ function visitorAddress(req) {
       const edge = String(req.headers["cf-connecting-ip"] || "").trim();
       if (edge) return edge;
     }
-    const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+    const forwarded = forwardedAddress(req);
     if (forwarded) return forwarded;
   }
   return req.socket.remoteAddress || "unknown";
