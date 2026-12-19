@@ -1103,3 +1103,41 @@ html.modal-open{overflow:hidden}
 .feat-split .feat .h-card{text-align:left}
 .feat-split .feat .tlink{justify-self:start;width:auto}
 .feat-split .feat p{text-align:left;max-width:none}
+
+/* Older phones: browsers from before 2023 do not understand oklch() colours. This gives them the same purple palette in plain hex. */
+@supports not (color: oklch(0 0 0)){
+:root{
+
+  --bg:#ffffff;
+  --fg:#29282d;
+  --muted-fg:#65616d;
+  --card:#ffffff;
+  --tint:#f5f0ff;
+  --accent-bg:#f2edff;
+  --border:#dfdce5;
+  --input:#d8d6de;
+  --primary:#823feb;
+  --primary-dark:#6123b6;
+  --primary-fg:#fcfcfc;
+  --link:#823feb;
+  --heading:#4a237a;
+  --band:#4a237a;
+  --band-fg:#fcfcfc;
+  --footer:#2c1648;
+  --footer-fg:#e9e6ee;
+  --danger:#e7000b;
+  --shadow-card:0 1px 3px rgba(41,40,45,0.12);
+  --shadow-raised:0 8px 24px -12px rgba(41,40,45,0.25);
+}
+
+  :root[data-theme="dark"]{
+  --bg:#15121c;--fg:#e9e6ee;--muted-fg:#aca8b6;
+  --card:#1f1a27;--tint:#231e33;--accent-bg:#2e2546;
+  --border:#3a3543;--input:#4f4a5b;
+  --primary:#8347e9;--primary-dark:#7235d0;--link:#c5a2ff;
+  --heading:#ddcffa;--band:#301b4e;--footer:#11071f;
+  --danger:#ff6f69;--shadow-card:0 1px 3px rgba(0,0,0,0.40);--shadow-raised:0 8px 24px -12px rgba(0,0,0,0.60);
+  
+}
+
+}
