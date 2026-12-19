@@ -1,6 +1,7 @@
 // The SURGICISS API: accounts, sessions, quote requests and enquiries.
 // createApp() takes a database object with query() and execute(), so tests can supply their own.
 import crypto from "node:crypto";
+import {forwardedAddress} from "./clientip.js";
 import {hashPassword, verifyPassword, DUMMY_HASH, sha256, newToken} from "./passwords.js";
 import {createRateLimiter} from "./ratelimit.js";
 import {createQueue} from "./queue.js";
@@ -29,7 +30,7 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
 
   function clientIp(req) {
     if (config.trustProxy || process.env.RENDER) {
-      const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+      const forwarded = forwardedAddress(req);
       if (forwarded) return forwarded;
     }
     return req.socket.remoteAddress || "unknown";
@@ -39,6 +40,11 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
     if (!allow(`${name}:${clientIp(req)}:${extra}`, count, windowMs)) {
       throw new HttpError(429, "Too many attempts. Please wait a little and try again.");
     }
+  };
+
+  // For limits about one email address. The visitor's address is left out of the key, so changing address does not help.
+  const limitEmail = (name, count, windowMs, email) => {
+    if (!allow(`${name}::${email}`, count, windowMs)) throw new HttpError(429, "Too many attempts. Please wait a little and try again.");
   };
 
   function redirect(res, location, cookieList, headers = {}) {
@@ -477,7 +483,7 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       const body = await readBody(req);
       const email = normaliseEmail(body.email);
       limit(req, "login", 60, QUARTER_HOUR);
-      limit(req, "login-email", 5, QUARTER_HOUR, email);
+      limitEmail("login-email", 5, QUARTER_HOUR, email);
       const row = (await db.query("SELECT * FROM users WHERE email = ?", [email]))[0];
       const ok = await verifyPassword(String(body.password || "").slice(0, 128), row && row.password_hash ? row.password_hash : DUMMY_HASH);
       if (!row || !row.password_hash || !ok) throw new HttpError(401, "That email and password do not match an account.");
@@ -547,8 +553,8 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
     "POST /api/auth/forgot": async req => {
       limit(req, "forgot", 5, HOUR);
       const email = normaliseEmail((await readBody(req)).email);
-      limit(req, "forgot-email", 3, HOUR, email);
-      limit(req, "forgot-day", 6, 24 * HOUR, email);
+      limitEmail("forgot-email", 3, HOUR, email);
+      limitEmail("forgot-day", 6, 24 * HOUR, email);
       if (isEmail(email)) {
         const row = (await db.query("SELECT id FROM users WHERE email = ?", [email]))[0];
         if (row) {
