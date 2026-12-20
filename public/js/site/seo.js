@@ -6,18 +6,18 @@
 const seoStatic = {
   "/": ["SURGICISS LTD — Sterile Instrument Systems", "SURGICISS LTD provides sterile barrier products, instrument management software and training for sterile processing departments and operating rooms."],
   "/about": ["About SURGICISS LTD", "Who SURGICISS LTD is, what we believe about patient safety, and how we work with hospitals, surgery centres and sterile services departments."],
-  "/products": ["Sterile barrier products — SURGICISS LTD", "Practical devices for the parts of sterile processing that most often go wrong: protecting wrapped trays, keeping count sheets in place, proving checks were done."],
+  "/products": ["Sterile barrier products — SURGICISS LTD", "Practical devices for the parts of sterile processing that most often go wrong: protecting wrapped trays, keeping count sheets in place, proving checks done."],
   "/software": ["Instrument management software — SURGICISS LTD", "Software built around how a sterile services department runs: instrument sets, case carts, crash carts and endoscopes, with records that stand up afterwards."],
-  "/services": ["Sterile processing services and training — SURGICISS LTD", "Management support, team sessions and technician training delivered inside your own sterile processing department."],
+  "/services": ["Sterile processing services and training — SURGICISS LTD", "Management support, team sessions and technician training delivered inside your own sterile processing department. Ask SURGICISS LTD for a quotation."],
   "/programmes": ["Hospital viability programmes — SURGICISS LTD", "Structured programmes that review instrument sets, workflow and spend, carried out with your own team in your own department."],
   "/count-sheet-holders": ["Instrument count sheet holders — SURGICISS LTD", "Holders that keep surgical count sheets separate from instruments and implants throughout processing, avoiding ink stains and paper-particle contamination."],
   "/contact-us": ["Contact SURGICISS LTD", "Tell us what your department is dealing with. We answer enquiries ourselves, by email, phone or WhatsApp, rather than routing them through a call centre."],
   "/generate-quote": ["Generate a quote — SURGICISS LTD", "Choose the products or software modules you are considering and tell us the quantities and where they are going. We quote against that and confirm in writing."],
   "/faq": ["Frequently asked questions — SURGICISS LTD", "Answers to the questions departments ask us most: quotations, lead times, trials, software hosting, on-site training and regulatory documents."],
-  "/resources": ["Resources — SURGICISS LTD", "Documents and instructions for use for SURGICISS LTD products."],
+  "/resources": ["Resources — SURGICISS LTD", "Documents and instructions for use for SURGICISS LTD sterile barrier products and instrument management software, kept together on one page."],
   "/search": ["Search — SURGICISS LTD", "Search SURGICISS LTD products and software to find the item you need."],
-  "/privacy": ["Privacy notice — SURGICISS LTD", "What personal information SURGICISS LTD collects through this website, why, how long it is kept and your rights."],
-  "/terms": ["Terms of use — SURGICISS LTD", "The terms for using the SURGICISS LTD website, product information and quotations."]
+  "/privacy": ["Privacy notice — SURGICISS LTD", "What personal information SURGICISS LTD collects through this website, why, how long it is kept and your rights, including how to contact us."],
+  "/terms": ["Terms of use — SURGICISS LTD", "The terms for using the SURGICISS LTD website, product information and quotations. Read them before you send an enquiry or request a quote."]
 };
 
 // Pages with no business in a search index: sign-in, accounts and the search results page.
@@ -25,6 +25,16 @@ const seoPrivate = /^\/(login|sign-up|forgot-password|reset-password|verify|acco
 
 // Different addresses that show the same page are folded into one.
 const seoSameAs = {"/request-quote": "/generate-quote"};
+
+// A description of 120 to 160 characters. Short ones get one more true sentence about asking us, never made-up detail.
+const seoFit = text => {
+  const base = String(text || "").replace(/\s+/g, " ").trim();
+  if (base.length >= 120) return seoClip(base, 160);
+  for (const tail of [" Ask SURGICISS LTD for a quotation.", " Request a quote from SURGICISS LTD, or contact us to find out more."]) {
+    if ((base + tail).length >= 120 && (base + tail).length <= 160) return base + tail;
+  }
+  return seoClip(base + " Request a quote from SURGICISS LTD, or contact us to find out more.", 160);
+};
 
 const seoClip = (text, max) => {
   const t = String(text || "").replace(/\s+/g, " ").trim();
@@ -54,7 +64,7 @@ function seoInfo(path) {
   const record = seoRecord(path);
   if (record) {
     const category = path.startsWith("/product-category/");
-    return {title: seoClip(record.name, 52) + " — " + company.name, description: seoClip(category ? record.description : record.summary, 158), path, noindex: false};
+    return {title: seoClip(record.name, 60 - company.name.length - 3) + " — " + company.name, description: seoFit(category ? record.description : record.summary), path, noindex: false};
   }
   if (seoPrivate.test(path)) return {title: "Account — " + company.name, description: "Your SURGICISS LTD account.", path, noindex: true};
   return {title: "Page not found — " + company.name, description: "That page does not exist.", path, noindex: true};

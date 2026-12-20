@@ -55,7 +55,7 @@ export function createSeo({ root, config = {}, verification = "", log = noop }) 
     const base = origin();
     const canonical = base + (info.path === "/" ? "/" : info.path);
     const data = missing || info.noindex ? [] : run(`seoData(${JSON.stringify(info.path)}, ${JSON.stringify(base)})`);
-    const image = base + String(run("IMAGES.logo")).split("?")[0];
+    const image = base + String(run("IMAGES.social")).split("?")[0];
     const head = [
       `<title>${escapeAttr(info.title).replace(/&quot;/g, '"')}</title>`,
       `<meta name="description" content="${escapeAttr(info.description)}">`,
@@ -67,6 +67,8 @@ export function createSeo({ root, config = {}, verification = "", log = noop }) 
       `<meta property="og:description" content="${escapeAttr(info.description)}">`,
       base ? `<meta property="og:url" content="${escapeAttr(canonical)}">` : "",
       base ? `<meta property="og:image" content="${escapeAttr(image)}">` : "",
+      base ? `<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">` : "",
+      base ? `<meta property="og:image:alt" content="SURGICISS LTD: fewer errors, less delay and lower cost in sterile processing and operating rooms">` : "",
       `<meta name="twitter:card" content="${base ? "summary_large_image" : "summary"}">`,
       verification ? `<meta name="google-site-verification" content="${escapeAttr(verification)}">` : "",
       ...data.map(item => `<script type="application/ld+json" data-ld>${JSON.stringify(item).replace(/</g, "\\u003c")}</script>`)
@@ -104,12 +106,20 @@ export function createSeo({ root, config = {}, verification = "", log = noop }) 
     return null;
   }
 
+  // The day the site files were last updated (the newest file in this copy of the site), in the date form sitemaps use.
+  const lastModified = (() => {
+    let newest = 0;
+    const walk = dir => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const full = path.join(dir, e.name); if (e.isDirectory()) { if (e.name !== "images" && e.name !== "documents") walk(full); } else newest = Math.max(newest, fs.statSync(full).mtimeMs); } };
+    try { walk(root); } catch { /* fall back to today */ }
+    return new Date(newest || Date.now()).toISOString().slice(0, 10);
+  })();
+
   function sitemapXml(base) {
-    const urls = run("seoPaths()").map(p => `  <url>\n    <loc>${escapeAttr(base + (p === "/" ? "/" : p))}</loc>\n  </url>`);
+    const urls = run("seoPaths()").map(p => `  <url>\n    <loc>${escapeAttr(base + (p === "/" ? "/" : p))}</loc>\n    <lastmod>${lastModified}</lastmod>\n  </url>`);
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
   }
   function robotsTxt(base) {
-    return `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account\nDisallow: /login\nDisallow: /sign-up\n\nSitemap: ${base}/sitemap.xml\n`;
+    return `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\nDisallow: /account\nDisallow: /login\nDisallow: /sign-up\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /verify\nDisallow: /search\n\nSitemap: ${base}/sitemap.xml\n`;
   }
 
   return { page, redirectFor, sitemapXml, robotsTxt, paths: () => run("seoPaths()"), count: () => cache.size, evaluate: run };

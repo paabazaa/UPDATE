@@ -29,7 +29,8 @@ const IMAGES = {
   "serviceMorale": "/images/service-sterile-storage.jpg?v=2",
   "serviceTraining": "/images/hero-sterile-services.jpg?v=2",
   "heroSterileProcessing": "/images/hero-sterile-services.jpg?v=2",
-  "logo": "/images/logo.png?v=2"
+  "logo": "/images/logo.png?v=2",
+  "social": "/images/social-card.png"
 };
 
 // Official SURGICISS LTD contact information.

@@ -38,7 +38,10 @@ test("each page has its own title, a description of sensible length, and its can
     assert.ok(!titles.has(title), `${p} repeats the title of ${titles.get(title)}: ${title}`);
     titles.set(title, p);
     const description = tag(html, /<meta name="description" content="([^"]*)"/);
-    assert.ok(description.length >= 50 && description.length <= 165, `${p} description is ${description.length} characters`);
+    const plain = description.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+    assert.ok(plain.length >= 120 && plain.length <= 160, `${p} description is ${plain.length} characters`);
+    const heading = tag(html, /<title>([^<]*)<\/title>/).replace(/&amp;/g, "&").replace(/&#39;/g, "'");
+    assert.ok(heading.length <= 60, `${p} title is ${heading.length} characters`);
     assert.equal(tag(html, /<link rel="canonical" href="([^"]*)"/), BASE + (p === "/" ? "/" : p));
     assert.equal(tag(html, /<meta property="og:url" content="([^"]*)"/), BASE + (p === "/" ? "/" : p));
     assert.ok(html.includes('content="token123"'), "search console verification tag is missing");
@@ -128,4 +131,18 @@ test("served over HTTP: real status codes, headers and compressed pages", async 
   const again = await get("/products", { "If-None-Match": (await get("/products")).headers.etag });
   assert.equal(again.status, 304);
   assert.equal((await get("/js/data.js")).status, 200);
+});
+
+test("the share picture is 1200 by 630, named on every page, and the sitemap dates every page", () => {
+  const png = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "../../public/images/social-card.png"));
+  assert.equal(png.readUInt32BE(16), 1200); assert.equal(png.readUInt32BE(20), 630);
+  for (const p of seo.paths()) {
+    const html = seo.page(p).html;
+    assert.match(html, /property="og:image" content="https:\/\/[^"]+\/images\/social-card\.png"/, p);
+    assert.match(html, /property="og:image:width" content="1200"/, p);
+  }
+  const map = seo.sitemapXml(BASE);
+  assert.equal((map.match(/<loc>/g) || []).length, (map.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g) || []).length);
+  const robots = seo.robotsTxt(BASE);
+  assert.match(robots, /Allow: \//); assert.match(robots, /Disallow: \/api\//); assert.match(robots, /Sitemap: /);
 });
