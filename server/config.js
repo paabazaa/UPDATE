@@ -11,6 +11,8 @@ export function loadConfig(env = process.env) {
     port: Number(env.PORT || 3000),
     allowedOrigins: toList(env.ALLOWED_ORIGINS),
     siteUrl: String(env.SITE_URL || "").replace(/\/+$/, ""),
+    // The site token from Cloudflare Web Analytics. When it is not set, no measurement script is added to any page.
+    analyticsToken: /^[a-f0-9]{32}$/i.test(String(env.CF_ANALYTICS_TOKEN || "").trim()) ? String(env.CF_ANALYTICS_TOKEN).trim() : "",
     trustProxy: toBool(env.TRUST_PROXY, false),
     // Public address of this API, used to build the sign-in return address registered with Google and Facebook.
     apiUrl: String(env.API_URL || "").replace(/\/+$/, ""),

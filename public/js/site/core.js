@@ -57,6 +57,9 @@ const catName = s => (productCategories.find(c => c.slug === s) || {}).name || s
 // Escapes text before it is placed inside an HTML template.
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
+// True when the server has added visit counting to the page (the privacy notice then says so).
+const analyticsOn = () => typeof ANALYTICS_ON !== "undefined" ? ANALYTICS_ON : Boolean(document.querySelector("script[data-cf-beacon]"));
+
 // Safe telephone and email link helpers.
 const phoneLink = () => `<a href="tel:${escapeHtml(company.phone)}">${escapeHtml(company.phone)}</a>`;
 const emailLink = () => `<a href="mailto:${escapeHtml(company.email)}">${escapeHtml(company.email)}</a>`;
