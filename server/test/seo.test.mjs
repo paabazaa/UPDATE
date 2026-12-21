@@ -146,3 +146,15 @@ test("the share picture is 1200 by 630, named on every page, and the sitemap dat
   const robots = seo.robotsTxt(BASE);
   assert.match(robots, /Allow: \//); assert.match(robots, /Disallow: \/api\//); assert.match(robots, /Sitemap: /);
 });
+
+test("visit counting is added only when a Cloudflare token is set, and the privacy notice says so", () => {
+  const token = "0123456789abcdef0123456789abcdef";
+  const on = createSeo({ root: site, config: { siteUrl: BASE, analyticsToken: token } });
+  const off = createSeo({ root: site, config: { siteUrl: BASE } });
+  for (const p of ["/", "/products", "/privacy", "/does-not-exist"]) {
+    assert.ok(on.page(p).html.includes(`data-cf-beacon='{"token": "${token}"}'`), p);
+    assert.ok(!off.page(p).html.includes("cloudflareinsights"), p);
+  }
+  assert.match(on.page("/privacy").html, /Cloudflare Web Analytics/);
+  assert.ok(!off.page("/privacy").html.includes("Cloudflare"));
+});

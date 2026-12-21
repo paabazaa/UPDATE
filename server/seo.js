@@ -31,6 +31,7 @@ export function createSeo({ root, config = {}, verification = "", log = noop }) 
     fetch: () => Promise.reject(new Error("no network on the server")), IntersectionObserver: class { observe() {} }
   };
   context.window = context;
+  context.ANALYTICS_ON = Boolean(config.analyticsToken);
   vm.createContext(context);
   for (const src of scripts) {
     vm.runInContext(fs.readFileSync(path.join(root, src), "utf8"), context, { filename: src });
@@ -75,6 +76,8 @@ export function createSeo({ root, config = {}, verification = "", log = noop }) 
     ].filter(Boolean).join("\n");
     let html = template.replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, `<!--seo-->\n${head}\n<!--/seo-->`);
     html = html.replace('<div id="app"></div>', () => `<div id="app">${appHtml}</div>`);
+    // Cloudflare Web Analytics: one script from Cloudflare, only when a token has been set. It stores nothing in the browser.
+    if (config.analyticsToken) html = html.replace("</body>", () => `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${config.analyticsToken}"}'></script>\n</body>`);
     return { status: missing ? 404 : 200, html, noindex: missing || info.noindex };
   }
 

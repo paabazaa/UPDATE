@@ -46,3 +46,7 @@ Before, every page was built by JavaScript in the visitor's browser, so a search
 ## Keeping it healthy
 - When you add a product, software system, service or programme in `public/js/data.js`, it appears in the sitemap, gets its own title, description and structured data, and is built on the server. No other change is needed.
 - Run `npm test` before every release. `server/test/seo.test.mjs` fails if a page loses its title, content, canonical address or structured data.
+
+## Visit counting (Cloudflare Web Analytics)
+
+Off by default. To switch it on, add the environment setting `CF_ANALYTICS_TOKEN` on Render with the 32-character token from Cloudflare (Web Analytics, Add a site, Manual JS snippet). The server then adds Cloudflare's script to every page, allows it in the security policy, and the privacy notice gains a "Counting visits" section. Remove the setting to switch it off again. The script stores nothing in the browser.

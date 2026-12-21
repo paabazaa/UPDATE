@@ -37,3 +37,11 @@ test("the content security policy blocks injected scripts, framing and outside c
   assert.equal(headers["X-Frame-Options"], "DENY");
   assert.equal(headers["X-Content-Type-Options"], "nosniff");
 });
+
+test("the security policy lets Cloudflare's counting script run only when a token is set", () => {
+  const base = { allowedOrigins: [], siteUrl: "https://example.org", apiUrl: "" };
+  assert.ok(!contentSecurityPolicy(base).includes("cloudflareinsights"));
+  const on = contentSecurityPolicy({ ...base, analyticsToken: "0123456789abcdef0123456789abcdef" });
+  assert.match(on, /script-src 'self' https:\/\/static\.cloudflareinsights\.com/);
+  assert.match(on, /connect-src [^;]*https:\/\/cloudflareinsights\.com/);
+});

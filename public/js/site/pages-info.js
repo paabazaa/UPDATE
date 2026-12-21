@@ -82,7 +82,9 @@ Object.assign(pages, {
       <h2 class="lt">Your rights</h2>
       <p>To ask for a copy of the information SURGICISS holds about you, or for it to be corrected or deleted, send a message through the enquiry form.</p>
       <h2 class="lt">Cookies</h2>
-      <p>This site does not use advertising or tracking cookies. When you sign in, a single cookie keeps you signed in until you log out or it expires. Any measurement we add in future will be described here first.</p>
+      <p>This site does not use advertising or tracking cookies. When you sign in, a single cookie keeps you signed in until you log out or it expires.</p>
+      ${analyticsOn() ? `<h2 class="lt">Counting visits</h2>
+      <p>We count visits with Cloudflare Web Analytics, to see which pages are read and how quickly they load. Cloudflare states that it does not use cookies or localStorage to track people and does not fingerprint them from their IP address, browser or other data. We do not use the counts to identify anyone.</p>` : ""}
       <p class="muted" style="margin-top:32px;font-size:12px">This notice is provided in good faith and is not legal advice. Have it reviewed before publication.</p>
       </div>
       </section>`;
