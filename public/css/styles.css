@@ -1141,3 +1141,10 @@ html.modal-open{overflow:hidden}
 }
 
 }
+
+/* Loading state: while a form is being sent, its button shows a small spinner and cannot be pressed twice. */
+form[data-busy="1"] button[type=submit]{position:relative;pointer-events:none;opacity:.85;color:transparent!important}
+form[data-busy="1"] button[type=submit] *{opacity:0}
+form[data-busy="1"] button[type=submit]::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border:2.5px solid #fff;border-right-color:transparent;border-radius:50%;animation:form-spin .7s linear infinite}
+@keyframes form-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){form[data-busy="1"] button[type=submit]::after{animation:none;border-right-color:#fff;opacity:.7}}
