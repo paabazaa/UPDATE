@@ -1148,3 +1148,51 @@ form[data-busy="1"] button[type=submit] *{opacity:0}
 form[data-busy="1"] button[type=submit]::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border:2.5px solid #fff;border-right-color:transparent;border-radius:50%;animation:form-spin .7s linear infinite}
 @keyframes form-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){form[data-busy="1"] button[type=submit]::after{animation:none;border-right-color:#fff;opacity:.7}}
+
+/* Quiet borders. Groups are told apart by space and a slightly different background, not by outlines.
+   Thin lines are kept only where rows need one (faint, 8%), and borders are kept for fields and for chosen or focused things. */
+:root{--surface:oklch(0.972 0.01 300);--hairline:oklch(0.28 0.01 300 / 8%);--input:oklch(0.63 0.012 300)}
+:root[data-theme="dark"]{--surface:oklch(0.25 0.03 300);--hairline:oklch(0.93 0.01 300 / 8%);--input:oklch(0.55 0.03 300)}
+
+/* 1 and 2: boxes and panels lose their outline and sit on a shifted background */
+.card,.box,.stat,.note,.line-row,.acct-nav,.dash-nav,.dash-main>form.enq,.dash-main>.enq-card,.dash-main .rec-list li,.results li,.pd-buy,.swcard,.swcard2,.photo-card,.browser,.more-row,
+ol.steps li,.ifu-steps li,.ifu-views figure,.pd-sec ul.ticks li,.two.contact>div:last-child,.two.quote>div:last-child,.two.contact>form,.two.quote>form,.faq>div,.facts>div,.empty,.umenu-panel,table.spec{border:0;background:var(--surface);box-shadow:none}
+.sec.tint .card,.sec.tint .box:not(.tint),.sec.tint .swcard2,.sec.tint .faq>div,.sec.tint .results li,.sec.tint .facts>div,.sec.tint ol.steps li,.sec.tint .pd-sec ul.ticks li{background:var(--bg)}
+.note.info{border-left:4px solid var(--primary)}
+.note.warn{border-left:4px solid var(--danger)}
+.pimg,.wideimg,.pd-photo,.sw-shot,.card .img,.browser .bar{border:0}
+.pimg,.wideimg,.pd-photo{background:var(--surface)}
+footer.site{border-top:0}
+.faq>div+div,.results li+li{border-top:0;margin-top:12px}
+.auth-box{border:0;background:var(--surface)}
+@media(min-width:900px){.auth-box{background:transparent}}
+.auth-terms,.auth-box .btn.social{border-color:transparent;background:var(--surface)}
+
+/* Small buttons, tags and tabs: filled instead of outlined. Hover and chosen keep a coloured edge, because that means something. */
+.menubtn,.theme,.bar-toggle{border-color:transparent;background:var(--surface)}
+.tags a,.chip,.hist-tab,.act-del,.act-yes,.act-no,.tlink,.mobile-cta .mc-second,#mobnav a.ask,ul.chips li{border-color:transparent;background:var(--surface)}
+ul.chips li,.tlink,.mobile-cta .mc-second,#mobnav a.ask{background:var(--accent-bg)}
+.chip:hover,.hist-tab:hover,.tags a:hover{border-color:var(--primary)}
+.chip.on,.hist-tab[aria-current="page"]{border-color:transparent}
+
+/* 3: lines that stay are faint, and rows with an icon start the line at the text */
+.dd .panel a.all,#mobnav,.banner,.mobile-cta,.navrow,.fbase,.card-head,.dash-email,.rec-list li,.activity li+li,.detail-list li+li,.bar-results a,.umenu-out,table.lines th,table.lines td,table.spec tr+tr>*,.or::before,.or::after{border-color:var(--hairline)}
+.fbase{border-color:oklch(1 0 0 / 12%)}
+.acct-nav a,.acct-nav button.navitem,.dash-nav a,.dash-nav button.navitem{border:0;background-image:linear-gradient(var(--hairline),var(--hairline));background-repeat:no-repeat;background-size:calc(100% - 52px) 1px;background-position:right bottom}
+.acct-nav a:last-child,.acct-nav button.navitem:last-child,.dash-nav a:last-child,.dash-nav button.navitem:last-child{background-image:none}
+#mobnav a,#mobnav summary,#mobnav .mrow,#mobnav button.linkish{border-color:var(--hairline)}
+table.spec,table.lines{border-collapse:collapse}
+
+/* Older phones: plain colours for the quiet-border palette. */
+@supports not (color: oklch(0 0 0)){
+  :root{--surface:#f7f4fc;--hairline:rgba(41,40,45,0.08);--input:#8a888f}
+  :root[data-theme="dark"]{--surface:#241e2e;--hairline:rgba(233,230,238,0.08);--input:#746e81}
+}
+
+/* Account screens: same rules, with the row lines starting at the text instead of the icon */
+.dash-main .box,.dash-main .empty,.dash-main .note{box-shadow:none;background:var(--surface)}
+.dash-main .note.info{border-left:4px solid var(--primary)}
+.dash-main .note.warn{border-left:4px solid var(--danger)}
+.detail-list li+li,.activity li+li{border-top:0;background-image:linear-gradient(var(--hairline),var(--hairline));background-repeat:no-repeat;background-position:right top;background-size:calc(100% - 54px) 1px}
+.activity li+li{background-size:calc(100% - 76px) 1px}
+.card-head{border-bottom-color:var(--hairline)}
