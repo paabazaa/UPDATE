@@ -24,6 +24,9 @@ export function securityHeaders(config, req) {
     "Content-Security-Policy": contentSecurityPolicy(config),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
+    // Switches off the old built-in "XSS filter" of Internet Explorer, old Edge and old Safari. Those filters could themselves be abused,
+    // so the current advice is 0. Protection comes from the Content-Security-Policy above and from escaping text on the way out.
+    "X-XSS-Protection": "0",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()"
   };

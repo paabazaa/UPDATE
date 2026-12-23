@@ -36,6 +36,11 @@ test("the content security policy blocks injected scripts, framing and outside c
   const headers = securityHeaders(live, req("https"));
   assert.equal(headers["X-Frame-Options"], "DENY");
   assert.equal(headers["X-Content-Type-Options"], "nosniff");
+  assert.equal(headers["X-XSS-Protection"], "0");
+  assert.match(headers["Referrer-Policy"], /strict-origin/);
+  assert.match(headers["Permissions-Policy"], /camera=\(\)/);
+  assert.match(headers["Strict-Transport-Security"], /max-age=\d+/);
+  assert.ok(headers["Content-Security-Policy"]);
 });
 
 test("the security policy lets Cloudflare's counting script run only when a token is set", () => {
