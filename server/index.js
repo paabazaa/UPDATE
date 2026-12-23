@@ -101,6 +101,7 @@ const server = http.createServer((req, res) => {
   // The shield runs first, before any page or API code.
   const visitor = visitorAddress(req);
   if (originSecret && !internal(visitor) && !cameThroughFirewall(req)) {
+    for (const [name, value] of Object.entries(securityHeaders(config, req))) res.setHeader(name, value);
     res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
     return res.end("Request blocked.");
   }
