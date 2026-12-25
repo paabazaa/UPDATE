@@ -177,6 +177,7 @@ function quotePage() {
         <p style="margin-top:12px"><button type="button" class="btn line" id="add-line">Add another item</button></p>
         <h2 class="h-sec" style="margin-top:28px">Your details</h2>
         <div class="stack">${contactFieldsHtml(model.fields)}</div>
+        <p class="form-note">We use these details to reply to you. <a href="/privacy">Privacy notice</a></p>
         <div><button class="btn lg" type="submit">Submit quote request</button></div>
       </form>
     </div>

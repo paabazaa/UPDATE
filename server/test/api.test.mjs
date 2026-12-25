@@ -167,8 +167,11 @@ test("profile update, password change and account deletion", async () => {
   assert.equal((await second("GET", "/api/auth/me")).data.user, null, "other sessions end after a password change");
   assert.equal((await api("GET", "/api/auth/me")).data.user.name, "Ama M.");
   await api("POST", "/api/submissions", {kind: "quote", record: quoteRecord()});
+  await api("POST", "/api/newsletter", {email: "ama@example.com", consent: true});
+  assert.equal(s.db.sqlite.prepare("SELECT COUNT(*) AS n FROM newsletter_subscribers").get().n, 1);
   assert.equal((await api("POST", "/api/auth/delete", {password: "wrong"})).status, 400);
   assert.equal((await api("POST", "/api/auth/delete", {password: "new password 1"})).status, 200);
+  assert.equal(s.db.sqlite.prepare("SELECT COUNT(*) AS n FROM newsletter_subscribers").get().n, 0);
   assert.equal(s.db.sqlite.prepare("SELECT COUNT(*) AS n FROM users").get().n, 0);
   assert.equal(s.db.sqlite.prepare("SELECT COUNT(*) AS n FROM quotes").get().n, 0);
   assert.equal((await api("GET", "/api/auth/me")).data.user, null);
@@ -230,11 +233,19 @@ test("oversized and malformed bodies, unknown routes", async () => {
   await s.close();
 });
 
+test("newsletter signup needs the person to agree", async () => {
+  const s = await start(); const api = s.client();
+  assert.equal((await api("POST", "/api/newsletter", {email: "b@example.com"})).status, 400);
+  assert.equal((await api("POST", "/api/newsletter", {email: "b@example.com", consent: "yes"})).status, 400);
+  assert.equal(s.db.sqlite.prepare("SELECT COUNT(*) AS n FROM newsletter_subscribers").get().n, 0);
+  await s.close();
+});
+
 test("newsletter signup is idempotent", async () => {
   const s = await start(); const api = s.client();
-  assert.equal((await api("POST", "/api/newsletter", {email: "a@example.com"})).status, 200);
-  assert.equal((await api("POST", "/api/newsletter", {email: "A@example.com"})).status, 200);
-  assert.equal((await api("POST", "/api/newsletter", {email: "bad"})).status, 400);
+  assert.equal((await api("POST", "/api/newsletter", {email: "a@example.com", consent: true})).status, 200);
+  assert.equal((await api("POST", "/api/newsletter", {email: "A@example.com", consent: true})).status, 200);
+  assert.equal((await api("POST", "/api/newsletter", {email: "bad", consent: true})).status, 400);
   assert.equal(s.db.sqlite.prepare("SELECT COUNT(*) AS n FROM newsletter_subscribers").get().n, 1);
   await s.close();
 });

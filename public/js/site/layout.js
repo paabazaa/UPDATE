@@ -56,7 +56,9 @@ function footer() {
       <div class="rule"></div>
       <p class="small">Notes on sterile services practice, products and training. Enter your email address to be added to the list.</p>
       <form id="newsletter"><label for="newsletter-email" class="sr">Email address</label>
-      <input id="newsletter-email" type="email" required placeholder="Your email address"><button type="submit">Subscribe</button></form>
+      <input id="newsletter-email" type="email" required placeholder="Your email address">
+      <label class="nl-consent"><input type="checkbox" id="newsletter-consent" required><span>I agree to receive emails from SURGICISS and can unsubscribe at any time. <a href="/privacy">Privacy notice</a></span></label>
+      <button type="submit">Subscribe</button></form>
       ${state.subscribeError ? `<p class="small" style="font-size:12px" role="alert">${escapeHtml(state.subscribeError)}</p>` : ""}${state.subscribed ? `<p class="small" style="font-size:12px" role="status">Thank you. Your email address has been added to the list.</p>` : ""}</div>
   </div>
   <div class="fbase"><div class="wrap"><p>&copy; 2026 ${company.name}. All rights reserved.</p>

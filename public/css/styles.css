@@ -1,3 +1,7 @@
+@font-face{font-family:"Barlow";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/barlow-regular.woff?v=20261225") format("woff")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:500;font-display:swap;src:url("/fonts/barlow-medium.woff?v=20261225") format("woff")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:600;font-display:swap;src:url("/fonts/barlow-semibold.woff?v=20261225") format("woff")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:700;font-display:swap;src:url("/fonts/barlow-bold.woff?v=20261225") format("woff")}
 /* Layout: sticky header, full-width bands, 1200px content column, 16px gutters. Purple system throughout. */
 :root{
   color-scheme:light;
@@ -1196,3 +1200,10 @@ table.spec,table.lines{border-collapse:collapse}
 .detail-list li+li,.activity li+li{border-top:0;background-image:linear-gradient(var(--hairline),var(--hairline));background-repeat:no-repeat;background-position:right top;background-size:calc(100% - 54px) 1px}
 .activity li+li{background-size:calc(100% - 76px) 1px}
 .card-head{border-bottom-color:var(--hairline)}
+
+/* Newsletter agreement and the notice above the enquiry and quote buttons. */
+.fgrid .nl-consent{display:flex;align-items:flex-start;gap:10px;margin-top:14px;font-size:13px;line-height:1.5;text-transform:none;letter-spacing:0;cursor:pointer}
+.fgrid .nl-consent input{width:18px;height:18px;flex:none;margin:2px 0 0;padding:0;border-radius:4px;accent-color:var(--primary)}
+.fgrid .nl-consent a{text-decoration:underline}
+.form-note{margin:0 0 16px;font-size:13px;line-height:1.5;color:var(--muted-fg)}
+.form-note a{color:var(--link);text-decoration:underline}

@@ -8,8 +8,8 @@ export function contentSecurityPolicy(config) {
   return [
     "default-src 'self'",
     `script-src 'self'${config.analyticsToken ? " https://static.cloudflareinsights.com" : ""}`,
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data:",
     `connect-src ${[...new Set(own), ...(config.analyticsToken ? ["https://cloudflareinsights.com"] : [])].join(" ")}`,
     "object-src 'none'",

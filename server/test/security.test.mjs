@@ -32,6 +32,7 @@ test("the content security policy blocks injected scripts, framing and outside c
   assert.ok(!/script-src[^;]*unsafe/.test(policy), "no unsafe scripts");
   assert.match(policy, /frame-ancestors 'none'/);
   assert.match(policy, /object-src 'none'/);
+  assert.ok(!policy.includes("fonts.googleapis.com") && !policy.includes("fonts.gstatic.com"), "fonts are served from this site");
   assert.match(policy, /connect-src 'self' https:\/\/site\.example/);
   const headers = securityHeaders(live, req("https"));
   assert.equal(headers["X-Frame-Options"], "DENY");
