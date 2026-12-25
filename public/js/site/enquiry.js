@@ -24,6 +24,7 @@ function enquiryForm(variant, defaultInterest = "") {
       <input id="subject" name="subject" type="text" maxlength="160" autocomplete="off" placeholder="What would you like to ask?">${state.errors.subject ? `<p class="err">${state.errors.subject}</p>` : ""}</div>` : ""}
     <fieldset class="fld"><legend>Preferred contact method</legend><div class="radios">${["Email", "Phone", "Either"].map((m, i) => `<label><input type="radio" name="preferredContact" value="${m}"${i === 0 ? " checked" : ""}>${m}</label>`).join("")}</div></fieldset>
     <div class="fld"><label for="message">Your message <span class="req">*</span></label><textarea id="message" name="message" rows="6" maxlength="2000" placeholder="Tell us about your department, the sets involved and any timescales."></textarea>${state.errors.message ? `<p class="err">${state.errors.message}</p>` : ""}</div>
+    <p class="form-note">We use these details to reply to you. <a href="/privacy">Privacy notice</a></p>
     <div><button class="btn lg" type="submit" style="font-size:14px">${variant === "quote" ? "Submit quote request" : "Send enquiry"}</button></div></form>`;
 }
 function validate(v) {

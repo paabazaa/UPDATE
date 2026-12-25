@@ -53,8 +53,14 @@ document.addEventListener("submit", e => {
   e.preventDefault();
   if (e.target.id === "newsletter") {
     const v = e.target.querySelector("input").value.trim();
+    const agreed = e.target.querySelector("#newsletter-consent");
+    if (!agreed || !agreed.checked) {
+      state.subscribeError = "Please tick the box to agree to receive emails from SURGICISS.";
+      rerenderKeepScroll();
+      return;
+    }
     if (v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
-      Api.post("/newsletter", {email: v}).then(result => {
+      Api.post("/newsletter", {email: v, consent: true}).then(result => {
         state.subscribed = result.ok;
         state.subscribeError = result.ok ? "" : result.error;
         rerenderKeepScroll();

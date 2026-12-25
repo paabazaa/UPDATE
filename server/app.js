@@ -547,6 +547,7 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       if (user.password_hash) {
         if (!(await verifyPassword(String(body.password || "").slice(0, 128), user.password_hash))) throw new HttpError(400, "The password is not correct, so the account was left as it is.");
       } else if (body.confirmText !== "DELETE") throw new HttpError(400, "Type DELETE to confirm that you want the account removed.");
+      await db.execute("DELETE FROM newsletter_subscribers WHERE email = ?", [normaliseEmail(user.email)]);
       await db.execute("DELETE FROM users WHERE id = ?", [user.id]);
       return { cookie: clearCookie(), body: { ok: true } };
     },
@@ -639,8 +640,10 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
     },
     "POST /api/newsletter": async req => {
       limit(req, "newsletter", 10, HOUR);
-      const email = normaliseEmail((await readBody(req)).email);
+      const body = await readBody(req);
+      const email = normaliseEmail(body.email);
       if (!isEmail(email)) throw new HttpError(400, "Please enter a valid email address.");
+      if (body.consent !== true) throw new HttpError(400, "Please tick the box to agree to receive emails from SURGICISS.");
       try {
         await db.execute("INSERT INTO newsletter_subscribers (email, created_at) VALUES (?, ?)", [email, sqlDate()]);
       } catch (error) { if (!isDuplicate(error)) throw error; }

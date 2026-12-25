@@ -71,39 +71,57 @@ Object.assign(pages, {
   },
   privacy() {
     return banner("Privacy notice", [{label: "Privacy notice"}]) + `<section class="wrap narrow sec"><div class="rich">
-      <h2 class="lt">What we collect</h2>
-      <p>If you create an account, ask a question or prepare a quote request, the details you type (name, organisation, email, phone number, location and message) are sent to SURGICISS and held in its database.</p>
-      <h2 class="lt">Why we use it</h2>
-      <p>Those details are used so the team can answer the enquiry, prepare a quotation and keep a record of the correspondence. They are not for sale, and this site does not add you to a marketing list on its own.</p>
-      <h2 class="lt">Accounts</h2>
-      <p>An account is optional and is not required to read any public page. Passwords are stored only as a one-way hash, never as plain text. Do not put clinical records or a password you use elsewhere into any form.</p>
+      <p class="muted">Last updated 25 December 2026</p>
+      <h2 class="lt">Who we are</h2>
+      <p>This website is run by ${company.name}, ${escapeHtml(company.address)}. We decide how the personal information described here is used. To ask a question about it, write to ${emailLink()}.</p>
+      <h2 class="lt">What we collect and why</h2>
+      <p><strong>Enquiries and quote requests.</strong> Your name, organisation, email address, phone number, delivery location and message, so that we can reply, prepare a quotation and keep a record of the correspondence. We do this because you asked us to.</p>
+      <p><strong>Accounts.</strong> Your name, email address, a password (stored only as a one-way hash, never as plain text), and the profile details you choose to add, including an optional profile picture. We use them to run your account and show you your quotes and enquiries. If you choose to sign in with Google or Facebook, that company tells us your name and email address.</p>
+      <p><strong>Newsletter.</strong> Your email address, only if you tick the box to agree. We use it to send you notes on sterile services practice, products and training. You can withdraw your agreement at any time.</p>
+      <p><strong>Security and technical details.</strong> Your IP address and device and browser details are seen by our hosting and security systems when you visit, so that the site can be delivered and protected from misuse.</p>
+      <p>We do not sell your information, we do not use it for advertising, and we do not take card payments on this site. Please do not put patient or clinical records into any form.</p>
+      <h2 class="lt">Who helps us run the site</h2>
+      <p>Some companies handle information for us, only to provide their service: our website host (Render), our database provider (Aiven) and our email delivery service${analyticsOn() ? ", and Cloudflare, which counts visits" : ""}. Google or Facebook are involved only if you choose to sign in with them. Because these companies operate internationally, your information may be stored or handled outside Ghana and outside your own country.</p>
       <h2 class="lt">How long we keep it</h2>
-      <p>We keep your details for as long as they are needed to deal with your enquiry and any resulting supply, or while your account exists. You can delete your account from Account settings, which removes the account and the quotes and enquiries filed under it.</p>
+      <p>We keep your details for as long as they are needed to deal with your enquiry and any resulting supply, or while your account exists. Newsletter addresses are kept until you unsubscribe. You can delete your account yourself from Account settings. That removes the account, the quotes and enquiries filed under it, and your newsletter subscription.</p>
       <h2 class="lt">Your rights</h2>
-      <p>To ask for a copy of the information SURGICISS holds about you, or for it to be corrected or deleted, send a message through the enquiry form.</p>
-      <h2 class="lt">Cookies</h2>
-      <p>This site does not use advertising or tracking cookies. When you sign in, a single cookie keeps you signed in until you log out or it expires.</p>
+      <p>You can ask us for a copy of the information we hold about you, to correct it, to delete it, to restrict or object to how we use it, to move it to another provider, and to withdraw your agreement to emails. Write to ${emailLink()}, and to stop newsletter emails write to the same address. If you are not happy with our answer you can complain to the Data Protection Commission in Ghana, or to the data protection authority where you live, such as the Information Commissioner's Office in the United Kingdom.</p>
+      <h2 class="lt">Cookies and browser storage</h2>
+      <p>This site does not use advertising or tracking cookies. When you sign in, one cookie keeps you signed in until you log out or it expires. Your browser also remembers your light or dark choice. While you move around the site, the details you have typed into a quote request and the items you have looked at are kept in your browser tab only, and are removed when you close the tab.</p>
       ${analyticsOn() ? `<h2 class="lt">Counting visits</h2>
       <p>We count visits with Cloudflare Web Analytics, to see which pages are read and how quickly they load. Cloudflare states that it does not use cookies or localStorage to track people and does not fingerprint them from their IP address, browser or other data. We do not use the counts to identify anyone.</p>` : ""}
-      <p class="muted" style="margin-top:32px;font-size:12px">This notice is provided in good faith and is not legal advice. Have it reviewed before publication.</p>
+      <h2 class="lt">Security</h2>
+      <p>The site is served over HTTPS and passwords are stored as one-way hashes. If a breach puts your information at risk we will tell you and the authorities as the law requires.</p>
+      <h2 class="lt">Changes</h2>
+      <p>If this notice changes we will update this page and the date at the top.</p>
       </div>
       </section>`;
   },
   terms() {
     return banner("Terms of use", [{label: "Terms of use"}]) + `<section class="wrap narrow sec"><div class="rich">
+      <p class="muted">Last updated 25 December 2026</p>
       <h2 class="lt">About this site</h2>
-      <p>This website is operated by ${company.name}, company registration ${escapeHtml(detail(company.registration))}, registered at ${escapeHtml(company.address)}. By using the site you accept these terms.</p>
+      <p>This website is operated by ${company.name}, company registration ${escapeHtml(detail(company.registration))}, registered at ${escapeHtml(company.address)}. You can reach us at ${emailLink()}. By using the site you accept these terms.</p>
       <h2 class="lt">Product information</h2>
         <p>Descriptions, specifications and images are provided as a guide. Where a specification is marked as pending it has not yet been confirmed and must not be relied on. Always confirm the current specification with us before ordering or writing a device into a local procedure.</p>
       <h2 class="lt">Not clinical advice</h2>
         <p>Nothing on this site replaces manufacturer instructions for use, national guidance or your own local policy. Decisions about reprocessing, sterilisation and instrument handling remain with the responsible clinician or department manager.</p>
+      <h2 class="lt">Accounts</h2>
+        <p>Give accurate details and keep your password private. You are responsible for what is done through your account. We may suspend an account that is misused. You can delete your account at any time from Account settings.</p>
       <h2 class="lt">Quotations and orders</h2>
         <p>A quote request prepared on this website is not an order and does not confirm a price, tax or delivery charge. Quotations are valid for the period stated on them once they are issued. Conditions of sale are available on request.</p>
+      <h2 class="lt">Acceptable use</h2>
+        <p>Do not try to break into, overload or disrupt the site, copy it in bulk, or use it to send unlawful or harmful material.</p>
       <h2 class="lt">Intellectual property</h2>
         <p>The SURGICISS name, site text, images and software interfaces are our property or used with permission. Please ask before reproducing them.</p>
+      <h2 class="lt">Our responsibility</h2>
+        <p>We take care over the content of the site, but it is provided as it is and may contain errors or be unavailable at times. Nothing in these terms limits any liability that the law does not allow to be limited.</p>
+      <h2 class="lt">Links to other sites</h2>
+        <p>Links to other sites, such as WhatsApp, are for convenience. We are not responsible for those sites.</p>
       <h2 class="lt">Governing law</h2>
         <p>The governing law is stated on each quotation.</p>
-      <p class="muted" style="margin-top:32px;font-size:12px">Provided in good faith and not legal advice. Have these terms reviewed before publication.</p>
+      <h2 class="lt">Changes</h2>
+        <p>We may update these terms. The version on this page on the day you use the site applies.</p>
         </div>
         </section>`;
   },
