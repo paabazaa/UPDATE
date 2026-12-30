@@ -113,7 +113,11 @@ const server = http.createServer((req, res) => {
     for (const [name, value] of Object.entries(securityHeaders(config, req))) res.setHeader(name, value);
     return refuse(res, verdict);
   }
-  res.on("finish", () => shield.observe(req, visitor, res.statusCode));
+  res.on("finish", () => {
+    shield.observe(req, visitor, res.statusCode);
+    // Page and API requests (not images, scripts or styles) feed the traffic baseline used to spot sudden surges.
+    if (!/\.[a-z0-9]{2,5}($|\?)/i.test(req.url || "")) ops.note("requests");
+  });
 
   const secureAddress = httpsRedirect(config, req);
   if (secureAddress) {

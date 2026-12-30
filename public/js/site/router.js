@@ -29,7 +29,7 @@ function route() {
   let html = null;
   if (p === "/") html = pages.home();
   else if (seg.length === 1) {
-    const m = {about: "about", products: "products", software: "softwareIndex", services: "servicesIndex", programmes: "programmesIndex", "count-sheet-holders": "countSheets", "contact-us": "contact", status: "status", "request-quote": "quote", "generate-quote": "quote", faq: "faq", resources: "resources", search: "search", privacy: "privacy", terms: "terms"}[seg[0]];
+    const m = {about: "about", products: "products", software: "softwareIndex", services: "servicesIndex", programmes: "programmesIndex", "count-sheet-holders": "countSheets", "contact-us": "contact", status: "status", admin: "admin", "request-quote": "quote", "generate-quote": "quote", faq: "faq", resources: "resources", search: "search", privacy: "privacy", terms: "terms"}[seg[0]];
     if (seg[0] === "request-quote" || seg[0] === "generate-quote") state.quoteItem = currentQuery().get("item") || "";
     if (m) html = pages[m]();
   } else if (seg.length === 2) {
@@ -44,6 +44,7 @@ function route() {
   state.menu = null; state.mobile = false;
   render(html);
   if (p === "/status" && typeof loadStatus === "function") loadStatus();
+  if (p === "/admin" && typeof adminLoad === "function") adminLoad();
 }
 
 // Search for products and software. Only a search symbol shows in the header (next to the theme button); pressing it opens the box.

@@ -5,7 +5,7 @@ const Api = (() => {
   // Proof for the server that a change really comes from this signed-in browser (CSRF protection). The server hands it out on sign-in.
   let csrfToken = "";
 
-  async function request(method, path, body, timeoutMs = 15000) {
+  async function request(method, path, body, timeoutMs = 15000, extraHeaders = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -13,7 +13,7 @@ const Api = (() => {
         method,
         credentials: "include",
         signal: controller.signal,
-        headers: {"Content-Type": "application/json", "Accept": "application/json", "X-Requested-With": "surgiciss-web", ...(csrfToken ? {"X-CSRF-Token": csrfToken} : {})},
+        headers: {"Content-Type": "application/json", "Accept": "application/json", "X-Requested-With": "surgiciss-web", ...(csrfToken ? {"X-CSRF-Token": csrfToken} : {}), ...extraHeaders},
         body: body === undefined ? undefined : JSON.stringify(body)
       });
       let data = {};
@@ -36,7 +36,7 @@ const Api = (() => {
   return {
     enabled: base !== "",
     base,
-    get: (path, timeoutMs) => request("GET", path, undefined, timeoutMs),
+    get: (path, timeoutMs, extraHeaders) => request("GET", path, undefined, timeoutMs, extraHeaders),
     post: (path, body) => request("POST", path, body || {}),
     patch: (path, body) => request("PATCH", path, body || {})
   };

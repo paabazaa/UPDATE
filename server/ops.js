@@ -90,16 +90,37 @@ export function createOps({ db = null, config = {}, mailer = null, fetchImpl = f
   }
 
   // ---------- counters, used to spot bursts ----------
-  function note(name) {
-    const t = now().getTime();
-    const list = (counters.get(name) || []).filter(time => t - time < 3600000);
-    list.push(t);
-    counters.set(name, list);
-    return list.length;
+  // One count per minute per name, so even heavy traffic costs almost nothing to track. Two hours are kept.
+  const minuteOf = () => Math.floor(now().getTime() / 60000);
+  function note(name, amount = 1) {
+    const minute = minuteOf();
+    let buckets = counters.get(name);
+    if (!buckets) { buckets = new Map(); counters.set(name, buckets); }
+    buckets.set(minute, (buckets.get(minute) || 0) + amount);
+    if (buckets.size > 130) for (const key of buckets.keys()) if (key < minute - 125) buckets.delete(key);
   }
   function rate(name, windowMs) {
+    const buckets = counters.get(name);
+    if (!buckets) return 0;
+    const minute = minuteOf();
+    const span = Math.max(1, Math.ceil(windowMs / 60000));
+    let total = 0;
+    for (const [key, count] of buckets) if (key > minute - span) total += count;
+    return total;
+  }
+  // A log line for something that can repeat very fast (failed sign-ins, blocked requests): at most one per key every `ms`.
+  const lastLine = new Map();
+  function eventOnce(key, ms, level, category, message, meta) {
     const t = now().getTime();
-    return (counters.get(name) || []).filter(time => t - time < windowMs).length;
+    if (lastLine.has(key) && t - lastLine.get(key) < ms) return;
+    lastLine.set(key, t);
+    if (lastLine.size > 500) lastLine.clear();
+    event(level, category, message, meta);
+  }
+  const limitedRules = new Set();
+  function limited(rule) {
+    note("rate_limited"); note("rl:" + rule); limitedRules.add(rule);
+    eventOnce("rl:" + rule, 60000, "warn", "ratelimit", "A rate limit was reached", { rule });
   }
 
   // ---------- alerts ----------
@@ -222,6 +243,7 @@ export function createOps({ db = null, config = {}, mailer = null, fetchImpl = f
   }
 
   async function heartbeat() {
+    evaluate();
     await checkDatabase("self");
     if (!db) return;
     try { await db.execute("UPDATE server_runs SET last_seen_at = ? WHERE id = ?", [stamp(now()), runId]); } catch { /* ignore */ }
@@ -245,6 +267,72 @@ export function createOps({ db = null, config = {}, mailer = null, fetchImpl = f
       new Promise(resolve => setTimeout(resolve, 3000).unref?.())
     ]);
     process.exit(1);
+  }
+
+  // ---------- unusual usage ----------
+  // Each measure is compared with the hour before it: a burst is flagged when the last five minutes pass both a fixed floor
+  // (so quiet moments never trigger) and four times the usual rate. Nothing is blocked or suspended automatically.
+  const RULES = {
+    login_failed: { min: 15, label: "Repeated failed sign-ins" },
+    signup: { min: 15, label: "Many new accounts being created" },
+    password_reset: { min: 12, label: "Many password-reset requests" },
+    rate_limited: { min: 50, label: "Many requests stopped by rate limits" },
+    quote_submit: { min: 15, label: "Unusual number of quote requests" },
+    enquiry_submit: { min: 15, label: "Unusual number of enquiries" },
+    requests: { min: 1500, label: "Sudden increase in website traffic" }
+  };
+  function evaluate() {
+    const found = [];
+    for (const [name, rule] of Object.entries(RULES)) {
+      const current = rate(name, 5 * 60000);
+      const baseline = Math.max(0, rate(name, 65 * 60000) - current) / 12;
+      const trigger = Math.max(rule.min, Math.ceil(baseline * 4));
+      if (current < trigger) continue;
+      const severity = current >= trigger * 3 ? "critical" : "warning";
+      const message = `${rule.label}: ${current} in the last 5 minutes (normally about ${Math.round(baseline)}).`;
+      found.push({ name, severity, current, baseline: Math.round(baseline) });
+      eventOnce("anomaly:" + name, 10 * 60000, severity === "critical" ? "error" : "warn", "anomaly", message, { measure: name, current, baseline: Math.round(baseline) });
+      alert({ severity, category: "unusual-usage", service: name, message, key: "anomaly:" + name });
+    }
+    const rss = Math.round(process.memoryUsage().rss / 1048576);
+    if (rss > 420) {
+      found.push({ name: "memory", severity: "warning", current: rss, baseline: 0 });
+      eventOnce("anomaly:memory", 30 * 60000, "warn", "anomaly", `The server is using ${rss} MB of memory.`, { measure: "memory", current: rss });
+      alert({ severity: "warning", category: "resource-use", service: "server", message: `The server is using ${rss} MB of memory (a free Render instance has 512 MB).`, key: "anomaly:memory" });
+    }
+    return found;
+  }
+
+  // ---------- reading back (admin) ----------
+  const likeEscape = text => String(text).replace(/[!%_]/g, ch => "!" + ch);
+  async function recentEvents({ level = "", category = "", q = "", before = "", limit = 100 } = {}) {
+    if (!db) return [];
+    const where = []; const params = [];
+    const levels = { error: ["error", "critical"], warn: ["warn"], info: ["info"] };
+    if (levels[level]) { where.push(`level IN (${levels[level].map(() => "?").join(",")})`); params.push(...levels[level]); }
+    if (/^[a-z-]{1,40}$/.test(category)) { where.push("category = ?"); params.push(category); }
+    if (q) { where.push("message LIKE ? ESCAPE '!'"); params.push("%" + likeEscape(String(q).slice(0, 80)) + "%"); }
+    if (/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d$/.test(before)) { where.push("created_at < ?"); params.push(before.replace("T", " ")); }
+    await flush();
+    const rows = await db.query(`SELECT id, created_at, level, category, message, meta FROM app_events ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC LIMIT ${Math.min(200, Math.max(1, Number(limit) || 100))}`, params);
+    return rows.map(row => ({ id: row.id, time: asDate(row.created_at).toISOString(), level: row.level, category: row.category, message: row.message, meta: row.meta ? (() => { try { return JSON.parse(row.meta); } catch { return null; } })() : null }));
+  }
+  async function overview() {
+    const out = { restarts: [], errors: [], anomalies: [], rateLimits: [], checks: { recent: [] } };
+    const rules = {};
+    for (const rule of limitedRules) rules[rule] = rate("rl:" + rule, 60 * 60000);
+    out.rateLimits = Object.entries(rules).map(([rule, lastHour]) => ({ rule, lastHour })).sort((a, b) => b.lastHour - a.lastHour);
+    out.rateLimitTotalLastHour = rate("rate_limited", 60 * 60000);
+    out.usage = Object.fromEntries(Object.keys(RULES).map(name => [name, { last5Minutes: rate(name, 5 * 60000), lastHour: rate(name, 60 * 60000) }]));
+    out.events = { dropped, retentionDays: settings.retentionDays };
+    if (!db) return out;
+    try {
+      out.restarts = (await db.query("SELECT started_at, ended_at, end_reason FROM server_runs ORDER BY started_at DESC LIMIT 20")).map(row => ({ startedAt: asDate(row.started_at).toISOString(), endedAt: row.ended_at ? asDate(row.ended_at).toISOString() : null, reason: row.end_reason || (row.ended_at ? "unknown" : "running") }));
+      out.errors = await recentEvents({ level: "error", limit: 20 });
+      out.anomalies = await recentEvents({ category: "anomaly", limit: 20 });
+      out.checks.recent = (await db.query("SELECT checked_at, source, ok, ms FROM monitor_checks ORDER BY checked_at DESC LIMIT 30")).map(row => ({ time: asDate(row.checked_at).toISOString(), source: row.source, ok: Number(row.ok) === 1, ms: Number(row.ms) }));
+    } catch { /* partial overview is better than none */ }
+    return out;
   }
 
   // ---------- retention ----------
@@ -324,5 +412,5 @@ export function createOps({ db = null, config = {}, mailer = null, fetchImpl = f
     return value;
   }
 
-  return { runId, event, note, rate, watch, alert, checkDatabase, boot, heartbeat, shutdown, fatal, purge, start, stop, status, flush, settings, stats: () => ({ dropped, openIncident: Boolean(openIncident) }) };
+  return { runId, event, eventOnce, limited, note, rate, evaluate, recentEvents, overview, watch, alert, checkDatabase, boot, heartbeat, shutdown, fatal, purge, start, stop, status, flush, settings, stats: () => ({ dropped, openIncident: Boolean(openIncident) }) };
 }

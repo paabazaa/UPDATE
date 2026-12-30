@@ -1222,3 +1222,19 @@ table.spec,table.lines{border-collapse:collapse}
 .st-bar{flex:1;height:100%;border-radius:3px;background:#16a34a}
 .st-bar.part{background:#d97706}
 .st-bar.down{background:#dc2626}
+
+/* Administrator page. */
+.adm-grid{display:grid;align-items:start;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:16px}
+.adm-gate{max-width:480px;margin:0 auto}
+.adm-list{list-style:none;margin:0 0 8px;padding:0}
+.adm-list li{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;box-shadow:inset 0 -1px 0 color-mix(in srgb,currentColor 8%,transparent);font-size:14px}
+.adm-pills{display:flex;flex-wrap:wrap;gap:8px}
+.adm-pill{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:600;background:var(--tint);color:var(--heading);cursor:pointer}
+.adm-pill.on{background:var(--primary);color:#fff}
+.adm-logbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.adm-logbar input{flex:1;min-width:180px;padding:10px 16px;border-radius:999px;border:1px solid var(--field-edge,#8a7aa8);background:var(--card);color:inherit;font:inherit}
+.adm-logs-list{list-style:none;margin:0;padding:0;max-height:520px;overflow:auto}
+.adm-log{display:grid;grid-template-columns:150px 72px 90px 1fr;gap:10px;align-items:start;padding:8px 2px;font-size:13px;box-shadow:inset 0 -1px 0 color-mix(in srgb,currentColor 8%,transparent)}
+.adm-log code{font-size:12px;opacity:.75;word-break:break-all}
+.adm-time{color:var(--muted-fg)}
+@media (max-width:720px){.adm-log{grid-template-columns:1fr auto;}.adm-log .adm-cat,.adm-log .adm-msg{grid-column:1/-1}}

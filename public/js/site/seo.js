@@ -16,13 +16,14 @@ const seoStatic = {
   "/faq": ["Frequently asked questions — SURGICISS LTD", "Answers to the questions departments ask us most: quotations, lead times, trials, software hosting, on-site training and regulatory documents."],
   "/resources": ["Resources — SURGICISS LTD", "Documents and instructions for use for SURGICISS LTD sterile barrier products and instrument management software, kept together on one page."],
   "/search": ["Search — SURGICISS LTD", "Search SURGICISS LTD products and software to find the item you need."],
+  "/admin": ["Administration — SURGICISS LTD", "Private administration area for SURGICISS LTD staff, showing service health, errors, logs and usage. It is not open to the public."],
   "/status": ["System status — SURGICISS LTD", "Live status of the SURGICISS LTD website, account and quote service, with 30-day availability, response times and any recent incidents."],
   "/privacy": ["Privacy notice — SURGICISS LTD", "What personal information SURGICISS LTD collects through this website, why, how long it is kept and your rights, including how to contact us."],
   "/terms": ["Terms of use — SURGICISS LTD", "The terms for using the SURGICISS LTD website, product information and quotations. Read them before you send an enquiry or request a quote."]
 };
 
 // Pages with no business in a search index: sign-in, accounts and the search results page.
-const seoPrivate = /^\/(login|sign-up|forgot-password|reset-password|verify|account|auth|search)(\/|$)/;
+const seoPrivate = /^\/(login|sign-up|forgot-password|reset-password|verify|account|auth|search|admin)(\/|$)/;
 
 // Different addresses that show the same page are folded into one.
 const seoSameAs = {"/request-quote": "/generate-quote"};
