@@ -5,6 +5,7 @@
 
 let adminKey = "";
 let adminLogFilter = {level: "", q: ""};
+let adminBackupMessage = null;
 
 Object.assign(pages, {
   admin() {
@@ -35,6 +36,19 @@ function adminList(items, empty) {
   return items.length ? `<ul class="adm-list">${items.join("")}</ul>` : `<p class="muted">${empty}</p>`;
 }
 
+function adminBackupBox(b) {
+  if (!b) return "";
+  const good = b.runs.find(r => r.ok);
+  const last = good ? `Last verified backup: <strong>${escapeHtml(statusTime(good.createdAt))}</strong>.` : "No verified backup has been made yet.";
+  const note = adminBackupMessage ? `<p class="${adminBackupMessage.ok ? "ok-text" : "err"}" role="status">${escapeHtml(adminBackupMessage.text)}</p>` : "";
+  const runs = adminList(b.runs.slice(0, 8).map(r => `<li><span>${escapeHtml(statusTime(r.createdAt))}<br><span class="muted">${r.ok ? escapeHtml(Math.round(r.bytes / 1024) + " KB · " + Object.values(r.counts).reduce((a, n) => a + n, 0) + " records") : escapeHtml(r.note || "Failed")}</span></span><span class="pill ${r.ok ? "ok" : "bad"}">${r.ok ? "Verified" : "Failed"}</span></li>`), "No backups recorded yet.");
+  return `<div class="box"><h2 class="h-sec">Backups</h2>
+    <p>${last}</p>
+    ${b.configured ? `<div class="row"><button class="btn" type="button" id="admin-backup">Create encrypted backup</button></div>` : `<p class="err">Backups are switched off. Set BACKUP_PASSPHRASE (16 or more characters) on the host.</p>`}
+    ${note}${runs}
+    <p class="muted">A backup is encrypted and downloaded to your device; it is not kept on the server. A warning email is sent if none is newer than ${b.staleDays} days.</p></div>`;
+}
+
 function adminMarkup(d) {
   const s = d.status;
   const bars = s.availability.days.map(day => `<span class="st-bar ${day.percent >= 99.5 ? "up" : day.percent >= 95 ? "part" : "down"}" title="${escapeHtml(day.day)}: ${day.percent}%"></span>`).join("");
@@ -53,6 +67,7 @@ function adminMarkup(d) {
     <div class="box"><h2 class="h-sec">Unusual usage alerts</h2>${anomalies}<h3 class="h-sub">Current activity</h3><ul class="adm-list">${usage}</ul></div>
     <div class="box"><h2 class="h-sec">Rate-limit activity</h2>${limits}<p class="muted">${d.rateLimitTotalLastHour} request(s) stopped in the last hour.</p></div>
     <div class="box"><h2 class="h-sec">Server starts and crashes</h2>${restarts}</div>
+    ${adminBackupBox(d.backups)}
     <div class="box"><h2 class="h-sec">AI usage and spending</h2><p class="muted">${escapeHtml(d.ai.note)}</p></div>
   </div>
   <div class="box adm-logs"><h2 class="h-sec">Logs <span class="muted">(kept ${d.events.retentionDays} days)</span></h2>
@@ -76,9 +91,10 @@ function adminLoad(message) {
   if (!root) return;
   if (!adminKey) { root.innerHTML = adminGate(message); return; }
   root.innerHTML = `<p class="muted">Loading…</p>`;
-  Api.get("/admin/overview", 20000, {"X-Admin-Key": adminKey}).then(r => {
+  Promise.all([Api.get("/admin/overview", 20000, {"X-Admin-Key": adminKey}), Api.get("/admin/backups", 20000, {"X-Admin-Key": adminKey})]).then(([r, b]) => {
     const target = document.getElementById("admin-root");
     if (!target) return;
+    if (r.ok) r.data.backups = b.ok ? b.data : null;
     if (!r.ok) { adminKey = ""; target.innerHTML = adminGate(r.status === 429 ? "Too many attempts. Please wait a little and try again." : "That did not work. Check that you are signed in with the administrator account and that the key is right."); return; }
     target.innerHTML = adminMarkup(r.data);
     adminLoadLogs();
@@ -96,7 +112,25 @@ document.addEventListener("submit", e => {
     adminLoadLogs();
   }
 });
+function adminDownload(name, base64) {
+  const bytes = Uint8Array.from(atob(base64), ch => ch.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], {type: "application/octet-stream"}));
+  const link = document.createElement("a");
+  link.href = url; link.download = name;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 document.addEventListener("click", e => {
+  const make = e.target.closest && e.target.closest("#admin-backup");
+  if (make) {
+    make.disabled = true; make.textContent = "Creating…";
+    Api.post("/admin/backup", {}, {"X-Admin-Key": adminKey}, 60000).then(r => {
+      if (r.ok) { adminDownload(r.data.filename, r.data.data); adminBackupMessage = {ok: true, text: `Backup created, checked and downloaded (${r.data.filename}).`}; }
+      else adminBackupMessage = {ok: false, text: r.error || "The backup failed."};
+      adminLoad();
+    });
+    return;
+  }
   const pill = e.target.closest && e.target.closest(".adm-pill");
   if (!pill) return;
   adminLogFilter.level = pill.getAttribute("data-level");

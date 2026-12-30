@@ -343,7 +343,8 @@ export function createOps({ db = null, config = {}, mailer = null, fetchImpl = f
       ["app_events", "created_at", settings.retentionDays],
       ["monitor_checks", "checked_at", 90],
       ["server_runs", "started_at", 90],
-      ["incidents", "started_at", 365]
+      ["incidents", "started_at", 365],
+      ["backup_runs", "created_at", 365]
     ];
     const removed = {};
     for (const [table, column, days] of jobs) {

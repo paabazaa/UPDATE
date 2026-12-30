@@ -37,7 +37,7 @@ const Api = (() => {
     enabled: base !== "",
     base,
     get: (path, timeoutMs, extraHeaders) => request("GET", path, undefined, timeoutMs, extraHeaders),
-    post: (path, body) => request("POST", path, body || {}),
+    post: (path, body, extraHeaders, timeoutMs) => request("POST", path, body || {}, timeoutMs || 15000, extraHeaders),
     patch: (path, body) => request("PATCH", path, body || {})
   };
 })();

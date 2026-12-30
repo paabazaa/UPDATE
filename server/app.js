@@ -6,6 +6,7 @@ import {hashPassword, verifyPassword, DUMMY_HASH, sha256, newToken} from "./pass
 import {createRateLimiter} from "./ratelimit.js";
 import {createQueue} from "./queue.js";
 import {createOps} from "./ops.js";
+import {createBackups} from "./backup.js";
 import {providerSettings, enabledProviders, newPkce, authorizeUrl, fetchProfile, safeNextPath} from "./oauth.js";
 import {text, normaliseEmail, isEmail, checkPassword, cleanProfile, cleanSignup, cleanQuote, cleanEnquiry} from "./validation.js";
 
@@ -26,7 +27,7 @@ class HttpError extends Error {
   }
 }
 
-export function createApp({db, config, mailer, fetchImpl = fetch, queue = createQueue(), ops = createOps({db, config, mailer, fetchImpl})}) {
+export function createApp({db, config, mailer, fetchImpl = fetch, queue = createQueue(), ops = createOps({db, config, mailer, fetchImpl}), backups = createBackups({db, config, ops})}) {
   const allow = createRateLimiter();
 
   function clientIp(req) {
@@ -469,6 +470,23 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
     "GET /api/admin/overview": async req => {
       await requireAdmin(req);
       return { body: { status: await ops.status(), ...(await ops.overview()), ai: { integrations: [], note: "This website has no AI service connected, so nothing is being spent." } } };
+    },
+    "POST /api/admin/backup": async req => {
+      const admin = await requireAdmin(req);
+      checkCsrf(req);
+      limit(req, "backup", 6, HOUR, admin.id);
+      try {
+        const made = await backups.create();
+        ops.event("info", "admin", "Backup downloaded");
+        return { body: { ok: true, filename: made.filename, sha256: made.hash, counts: made.counts, bytes: made.file.length, createdAt: made.createdAt, data: made.file.toString("base64") } };
+      } catch (error) {
+        if (error.notConfigured) throw new HttpError(503, error.message);
+        throw new HttpError(500, "The backup could not be created. See the logs for the reason.");
+      }
+    },
+    "GET /api/admin/backups": async req => {
+      await requireAdmin(req);
+      return { body: { configured: backups.ready(), staleDays: Math.max(1, Number(config.backup.staleDays) || 7), runs: await backups.history() } };
     },
     "GET /api/admin/logs": async req => {
       await requireAdmin(req);
