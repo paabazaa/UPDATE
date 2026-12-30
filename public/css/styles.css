@@ -1238,3 +1238,4 @@ table.spec,table.lines{border-collapse:collapse}
 .adm-log code{font-size:12px;opacity:.75;word-break:break-all}
 .adm-time{color:var(--muted-fg)}
 @media (max-width:720px){.adm-log{grid-template-columns:1fr auto;}.adm-log .adm-cat,.adm-log .adm-msg{grid-column:1/-1}}
+.ok-text{color:var(--link);font-weight:600}

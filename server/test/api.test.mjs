@@ -20,7 +20,8 @@ CREATE TABLE newsletter_subscribers (email TEXT PRIMARY KEY, created_at TEXT);
 CREATE TABLE app_events (id TEXT PRIMARY KEY, created_at TEXT, level TEXT, category TEXT, message TEXT, meta TEXT);
 CREATE TABLE monitor_checks (id TEXT PRIMARY KEY, checked_at TEXT, source TEXT, ok INTEGER, ms INTEGER);
 CREATE TABLE incidents (id TEXT PRIMARY KEY, started_at TEXT, resolved_at TEXT, component TEXT, severity TEXT, title TEXT, resolution TEXT);
-CREATE TABLE server_runs (id TEXT PRIMARY KEY, started_at TEXT, last_seen_at TEXT, ended_at TEXT, end_reason TEXT);`;
+CREATE TABLE server_runs (id TEXT PRIMARY KEY, started_at TEXT, last_seen_at TEXT, ended_at TEXT, end_reason TEXT);
+CREATE TABLE backup_runs (id TEXT PRIMARY KEY, created_at TEXT, kind TEXT, ok INTEGER, bytes INTEGER, sha256 TEXT, tables_json TEXT, note TEXT);`;
 
 export function sqliteDatabase() {
   const sqlite = new DatabaseSync(":memory:");
@@ -268,6 +269,29 @@ test("the admin area answers Not found to everyone except the admin account with
   assert.equal(logs.status, 200);
   assert.ok(Array.isArray(logs.data.events) && logs.data.retentionDays >= 30);
   await s.close();
+});
+
+test("an administrator can create an encrypted backup that opens with the passphrase; it needs the session check and a passphrase", async () => {
+  const {open: openBackup} = await import("../backup.js");
+  const passphrase = "a-backup-passphrase-1234";
+  const s = await start({...ADMIN, BACKUP_PASSPHRASE: passphrase}); const admin = s.client();
+  const key = {"X-Admin-Key": ADMIN.ADMIN_KEY};
+  await admin("POST", "/api/auth/signup", signupBody("ama@example.com"));
+  const noCsrf = await fetch(s.base + "/api/admin/backup", {method: "POST", headers: {"Content-Type": "application/json", "X-Requested-With": "t", Origin: ORIGIN, ...key}, body: "{}"});
+  assert.equal(noCsrf.status, 404, "no session cookie, so the admin area is closed");
+  const made = await admin("POST", "/api/admin/backup", {}, key);
+  assert.equal(made.status, 200);
+  const payload = openBackup(Buffer.from(made.data.data, "base64"), passphrase);
+  assert.equal(payload.counts.users, 1);
+  assert.ok(!Buffer.from(made.data.data, "base64").toString("latin1").includes("ama@example.com"), "encrypted");
+  const list = await admin("GET", "/api/admin/backups", undefined, key);
+  assert.equal(list.data.configured, true);
+  assert.equal(list.data.runs[0].ok, true);
+  await s.close();
+  const bare = await start(ADMIN); const other = bare.client();
+  await other("POST", "/api/auth/signup", signupBody("ama@example.com"));
+  assert.equal((await other("POST", "/api/admin/backup", {}, key)).status, 503, "no passphrase, no backup");
+  await bare.close();
 });
 
 test("the admin area stays closed when no key or no admin email is configured", async () => {

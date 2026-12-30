@@ -19,6 +19,8 @@ export function loadConfig(env = process.env) {
       emails: toList(env.ADMIN_EMAILS).map(email => email.toLowerCase()),
       key: String(env.ADMIN_KEY || "")
     },
+    // The passphrase that encrypts backup files. Keep it somewhere safe: without it a backup cannot be opened.
+    backup: { passphrase: String(env.BACKUP_PASSPHRASE || ""), staleDays: Number(env.BACKUP_STALE_DAYS || 7) },
     ops: {
       retentionDays: Number(env.LOG_RETENTION_DAYS || 30),
       gapMinutes: Number(env.MONITOR_GAP_MINUTES || 15),
