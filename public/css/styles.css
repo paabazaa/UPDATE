@@ -1207,3 +1207,18 @@ table.spec,table.lines{border-collapse:collapse}
 .fgrid .nl-consent a{text-decoration:underline}
 .form-note{margin:0 0 16px;font-size:13px;line-height:1.5;color:var(--muted-fg)}
 .form-note a{color:var(--link);text-decoration:underline}
+
+/* System status page. */
+.st-head{display:flex;align-items:center;gap:14px;padding:20px 22px;background:var(--surface);border-radius:12px;margin-bottom:8px}
+.st-head h2{margin:0;font-size:20px}
+.st-dot{width:14px;height:14px;border-radius:50%;background:#16a34a;flex:none}
+.st-head.degraded .st-dot{background:#d97706}
+.st-head.outage .st-dot{background:#dc2626}
+.st-list,.st-incidents{list-style:none;margin:0 0 8px;padding:0}
+.st-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 4px;box-shadow:inset 0 -1px 0 color-mix(in srgb,currentColor 8%,transparent)}
+.st-incidents li{padding:12px 4px;box-shadow:inset 0 -1px 0 color-mix(in srgb,currentColor 8%,transparent)}
+.st-incidents p{margin:2px 0}
+.st-bars{display:flex;gap:3px;align-items:flex-end;height:34px;margin:10px 0 16px}
+.st-bar{flex:1;height:100%;border-radius:3px;background:#16a34a}
+.st-bar.part{background:#d97706}
+.st-bar.down{background:#dc2626}

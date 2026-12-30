@@ -16,7 +16,11 @@ CREATE TABLE sessions (id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON
 CREATE TABLE password_resets (id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE CASCADE, created_at TEXT, expires_at TEXT, used_at TEXT);
 CREATE TABLE quotes (id TEXT PRIMARY KEY, reference TEXT UNIQUE, user_id TEXT REFERENCES users(id) ON DELETE CASCADE, contact_email TEXT, status TEXT, payload TEXT, created_at TEXT);
 CREATE TABLE enquiries (id TEXT PRIMARY KEY, reference TEXT UNIQUE, user_id TEXT REFERENCES users(id) ON DELETE CASCADE, contact_email TEXT, status TEXT, payload TEXT, created_at TEXT);
-CREATE TABLE newsletter_subscribers (email TEXT PRIMARY KEY, created_at TEXT);`;
+CREATE TABLE newsletter_subscribers (email TEXT PRIMARY KEY, created_at TEXT);
+CREATE TABLE app_events (id TEXT PRIMARY KEY, created_at TEXT, level TEXT, category TEXT, message TEXT, meta TEXT);
+CREATE TABLE monitor_checks (id TEXT PRIMARY KEY, checked_at TEXT, source TEXT, ok INTEGER, ms INTEGER);
+CREATE TABLE incidents (id TEXT PRIMARY KEY, started_at TEXT, resolved_at TEXT, component TEXT, severity TEXT, title TEXT, resolution TEXT);
+CREATE TABLE server_runs (id TEXT PRIMARY KEY, started_at TEXT, last_seen_at TEXT, ended_at TEXT, end_reason TEXT);`;
 
 export function sqliteDatabase() {
   const sqlite = new DatabaseSync(":memory:");
@@ -230,6 +234,18 @@ test("oversized and malformed bodies, unknown routes", async () => {
   assert.equal(notJson.status, 415);
   const broken = await fetch(s.base + "/api/auth/login", {method: "POST", headers: {"Content-Type": "application/json", "X-Requested-With": "test", Origin: ORIGIN}, body: "{oops"});
   assert.equal(broken.status, 400);
+  await s.close();
+});
+
+test("the status endpoint is public, safe to show, and each health call is recorded as a check", async () => {
+  const s = await start(); const api = s.client();
+  assert.equal((await api("GET", "/api/health")).status, 200);
+  assert.equal(s.db.sqlite.prepare("SELECT COUNT(*) AS n FROM monitor_checks WHERE source = 'external'").get().n, 1);
+  const status = await api("GET", "/api/status");
+  assert.equal(status.status, 200);
+  assert.equal(status.data.overall, "operational");
+  assert.ok(Array.isArray(status.data.components) && Array.isArray(status.data.incidents));
+  assert.ok(!/password|secret|stack|mysql|render|aiven/i.test(JSON.stringify(status.data)));
   await s.close();
 });
 

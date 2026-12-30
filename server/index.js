@@ -14,6 +14,7 @@ import { createShield, internal, refuse } from "./shield.js";
 import { createStaticFiles } from "./static.js";
 import { createSeo } from "./seo.js";
 import { createQueue } from "./queue.js";
+import { createOps } from "./ops.js";
 
 loadEnvFile();
 const config = loadConfig();
@@ -31,7 +32,9 @@ async function initDb() {
 
 // Slow outside work (email) runs here, a few at a time with retries, never inside a visitor's request.
 const queue = createQueue({ concurrency: Number(process.env.MAIL_CONCURRENCY) || 3 });
-const apiApp = createApp({ db, config, mailer, queue });
+// Structured log lines go to the host's log and, for 30 days, to the database. Alerts go to ADMIN_EMAILS (and ALERT_WEBHOOK_URL if set).
+const ops = createOps({ db, config, mailer, out: line => console.log(line) });
+const apiApp = createApp({ db, config, mailer, queue, ops });
 
 // Find client folder
 const clientPaths = [
@@ -170,9 +173,14 @@ async function shutDown(signal) {
   console.log(`[server] ${signal} received, finishing waiting jobs`);
   server.close();
   await queue.drain(8000);
+  ops.stop();
+  await ops.shutdown();
   await db.close().catch(() => {});
   process.exit(0);
 }
+// An unexpected error: record it, alert, and exit so the host starts a clean process.
+process.on("uncaughtException", error => ops.fatal(error, "uncaughtException"));
+process.on("unhandledRejection", reason => ops.fatal(reason instanceof Error ? reason : new Error(String(reason)), "unhandledRejection"));
 process.on("SIGTERM", () => shutDown("SIGTERM"));
 process.on("SIGINT", () => shutDown("SIGINT"));
 
@@ -180,6 +188,7 @@ initDb()
   .then(() => {
     server.listen(port, () => {
       console.log(`SURGICISS full stack running on port ${port}`);
+      ops.boot().then(() => ops.start());
     });
   })
   .catch(err => {
@@ -187,5 +196,7 @@ initDb()
 
     server.listen(port, () => {
       console.log(`Running on port ${port} despite DB init error`);
+      ops.event("error", "database", "Start-up database setup failed; the site is running without it");
+      ops.boot().then(() => ops.start());
     });
   });
