@@ -14,6 +14,16 @@ export function loadConfig(env = process.env) {
     // The site token from Cloudflare Web Analytics. When it is not set, no measurement script is added to any page.
     analyticsToken: /^[a-f0-9]{32}$/i.test(String(env.CF_ANALYTICS_TOKEN || "").trim()) ? String(env.CF_ANALYTICS_TOKEN).trim() : "",
     trustProxy: toBool(env.TRUST_PROXY, false),
+    // Who may open the admin page, and where alerts go. The admin key is a second secret asked for on the admin page.
+    admin: {
+      emails: toList(env.ADMIN_EMAILS).map(email => email.toLowerCase()),
+      key: String(env.ADMIN_KEY || "")
+    },
+    ops: {
+      retentionDays: Number(env.LOG_RETENTION_DAYS || 30),
+      gapMinutes: Number(env.MONITOR_GAP_MINUTES || 15),
+      alertWebhook: String(env.ALERT_WEBHOOK_URL || "").trim()
+    },
     // Public address of this API, used to build the sign-in return address registered with Google and Facebook.
     apiUrl: String(env.API_URL || "").replace(/\/+$/, ""),
     oauth: {

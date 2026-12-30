@@ -16,6 +16,7 @@ const seoStatic = {
   "/faq": ["Frequently asked questions — SURGICISS LTD", "Answers to the questions departments ask us most: quotations, lead times, trials, software hosting, on-site training and regulatory documents."],
   "/resources": ["Resources — SURGICISS LTD", "Documents and instructions for use for SURGICISS LTD sterile barrier products and instrument management software, kept together on one page."],
   "/search": ["Search — SURGICISS LTD", "Search SURGICISS LTD products and software to find the item you need."],
+  "/status": ["System status — SURGICISS LTD", "Live status of the SURGICISS LTD website, account and quote service, with 30-day availability, response times and any recent incidents."],
   "/privacy": ["Privacy notice — SURGICISS LTD", "What personal information SURGICISS LTD collects through this website, why, how long it is kept and your rights, including how to contact us."],
   "/terms": ["Terms of use — SURGICISS LTD", "The terms for using the SURGICISS LTD website, product information and quotations. Read them before you send an enquiry or request a quote."]
 };

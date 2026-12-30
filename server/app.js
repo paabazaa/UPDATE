@@ -5,6 +5,7 @@ import {forwardedAddress} from "./clientip.js";
 import {hashPassword, verifyPassword, DUMMY_HASH, sha256, newToken} from "./passwords.js";
 import {createRateLimiter} from "./ratelimit.js";
 import {createQueue} from "./queue.js";
+import {createOps} from "./ops.js";
 import {providerSettings, enabledProviders, newPkce, authorizeUrl, fetchProfile, safeNextPath} from "./oauth.js";
 import {text, normaliseEmail, isEmail, checkPassword, cleanProfile, cleanSignup, cleanQuote, cleanEnquiry} from "./validation.js";
 
@@ -25,7 +26,7 @@ class HttpError extends Error {
   }
 }
 
-export function createApp({db, config, mailer, fetchImpl = fetch, queue = createQueue()}) {
+export function createApp({db, config, mailer, fetchImpl = fetch, queue = createQueue(), ops = createOps({db, config, mailer, fetchImpl})}) {
   const allow = createRateLimiter();
 
   function clientIp(req) {
@@ -430,14 +431,10 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
     "GET /api/auth/oauth/providers": async () => ({
       body: { providers: enabledProviders(config) }
     }),
+    "GET /api/status": async () => ({ body: await ops.status() }),
     "GET /api/health": async () => {
-      let database = true;
-      try {
-        await db.query("SELECT 1 AS ok");
-      } catch (error) {
-        database = false;
-        console.error("[api] Health check could not reach the database:", String((error && error.message) || error).slice(0, 200));
-      }
+      // Each call is also recorded as an uptime check, so an outside pinger builds the availability history.
+      const database = (await ops.checkDatabase("external")).ok;
       return {
         status: database ? 200 : 503,
         body: {
@@ -699,6 +696,8 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       // Details go to the server log only. The visitor gets a plain message with nothing about the inside of the system.
       console.error("[api] An internal API error occurred:", error?.message || String(error), "| route:", req.method, String(req.url || "").split("?")[0], "code:", error?.code);
       if (error?.stack) console.error(error.stack);
+      ops.event("error", "api", "Internal API error", {route: req.method + " " + String(req.url || "").split("?")[0], code: error?.code});
+      ops.watch("api5xx", {limit: 10, windowMs: 5 * 60000, severity: "critical", category: "api-failures", service: "api", message: "Ten or more API requests failed on our side within five minutes."});
 
       send(res, 500, { error: "Something went wrong on our side. Please try again in a little while." }, corsHeaders);
     }

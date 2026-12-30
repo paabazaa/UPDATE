@@ -62,7 +62,7 @@ function footer() {
       ${state.subscribeError ? `<p class="small" style="font-size:12px" role="alert">${escapeHtml(state.subscribeError)}</p>` : ""}${state.subscribed ? `<p class="small" style="font-size:12px" role="status">Thank you. Your email address has been added to the list.</p>` : ""}</div>
   </div>
   <div class="fbase"><div class="wrap"><p>&copy; 2026 ${company.name}. All rights reserved.</p>
-    <nav aria-label="Legal"><a href="/about">About</a><a href="/services">Services</a><a href="/programmes">Programmes</a><a href="/resources">Resources</a><a href="/faq">FAQ</a><a href="/search">Search</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+    <nav aria-label="Legal"><a href="/about">About</a><a href="/services">Services</a><a href="/programmes">Programmes</a><a href="/resources">Resources</a><a href="/faq">FAQ</a><a href="/search">Search</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/status">Status</a></nav>
     </div>
     </div>
     </footer>`;
