@@ -137,3 +137,43 @@ test("the public status shows availability but nothing internal", async () => {
   const text = JSON.stringify(status);
   assert.ok(!/stack|password|host|mysql|aiven|render|secret|@/i.test(text), text);
 });
+
+test("unusual usage is flagged against the previous hour, with a floor that keeps quiet moments silent", async () => {
+  const {sent, mailer} = mailbox();
+  const clock = {t: Date.parse("2026-12-30T10:00:00Z")};
+  const ops = createOps({db: memory(), config: cfg, mailer, now: () => new Date(clock.t)});
+  // an hour of normal life: 2 failed sign-ins every 5 minutes
+  for (let m = 0; m < 60; m++) { clock.t += 60000; if (m % 5 === 0) ops.note("login_failed", 2); }
+  assert.deepEqual(ops.evaluate(), [], "normal activity raises nothing");
+  for (let i = 0; i < 10; i++) ops.note("login_failed");
+  assert.deepEqual(ops.evaluate(), [], "ten is below the floor of fifteen");
+  for (let i = 0; i < 20; i++) ops.note("login_failed");
+  const found = ops.evaluate();
+  assert.equal(found[0].name, "login_failed");
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /unusual-usage: login_failed/);
+  assert.ok(!/@/.test(sent[0].text.replace("owner@example.com", "")), "no personal details in the alert");
+});
+
+test("a higher normal level raises the bar, so a busy site does not alert on its usual traffic", () => {
+  const clock = {t: Date.parse("2026-12-30T10:00:00Z")};
+  const ops = createOps({db: null, config: cfg, now: () => new Date(clock.t)});
+  for (let m = 0; m < 60; m++) { clock.t += 60000; ops.note("requests", 600); }
+  assert.deepEqual(ops.evaluate(), [], "3000 per five minutes is normal here");
+  ops.note("requests", 600);
+  assert.deepEqual(ops.evaluate(), []);
+});
+
+test("log search finds lines by level and text, and treats % and _ as plain characters", async () => {
+  const db = memory();
+  const ops = createOps({db, config: cfg});
+  ops.event("error", "api", "Order failed 100% for step_1");
+  ops.event("info", "auth", "Signed in");
+  assert.equal((await ops.recentEvents({level: "error"})).length, 1);
+  assert.equal((await ops.recentEvents({q: "100%"})).length, 1);
+  assert.equal((await ops.recentEvents({q: "%"})).length, 1, "a lone % only matches a real %");
+  assert.equal((await ops.recentEvents({q: "step_1"})).length, 1);
+  assert.equal((await ops.recentEvents({q: "step_2"})).length, 0);
+  assert.equal((await ops.recentEvents({category: "auth"})).length, 1);
+});

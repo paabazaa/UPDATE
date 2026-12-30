@@ -39,13 +39,14 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
 
   const limit = (req, name, count, windowMs, extra = "") => {
     if (!allow(`${name}:${clientIp(req)}:${extra}`, count, windowMs)) {
+      ops.limited(name);
       throw new HttpError(429, "Too many attempts. Please wait a little and try again.");
     }
   };
 
   // For limits about one email address. The visitor's address is left out of the key, so changing address does not help.
   const limitEmail = (name, count, windowMs, email) => {
-    if (!allow(`${name}::${email}`, count, windowMs)) throw new HttpError(429, "Too many attempts. Please wait a little and try again.");
+    if (!allow(`${name}::${email}`, count, windowMs)) { ops.limited(name); throw new HttpError(429, "Too many attempts. Please wait a little and try again."); }
   };
 
   function redirect(res, location, cookieList, headers = {}) {
@@ -185,6 +186,39 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       [sha256(token), sqlDate()]
     );
     return rows[0] || null;
+  }
+
+  // Admin access needs three things: a signed-in account whose email is in ADMIN_EMAILS, the secret ADMIN_KEY sent with the request,
+  // and an unlimited-looking but still rate-limited number of tries. Anyone else is told "Not found", as if the page did not exist.
+  const adminKeyHash = config.admin.key ? sha256("admin:" + config.admin.key) : "";
+  const adminBlocked = new Map();
+  async function requireAdmin(req) {
+    const address = clientIp(req);
+    // After ten wrong keys an address is shut out for a quarter of an hour, even if its next guess happens to be right.
+    if ((adminBlocked.get(address) || 0) > Date.now()) throw new HttpError(429, "Too many attempts. Please wait a little and try again.");
+    limit(req, "admin", 120, QUARTER_HOUR);
+    const sentKey = String(req.headers["x-admin-key"] || "");
+    const deny = () => {
+      if (sentKey) {
+        if (!allow(`admin-fail:${address}`, 10, QUARTER_HOUR)) {
+          if (adminBlocked.size > 1000) for (const [name, until] of adminBlocked) if (until < Date.now()) adminBlocked.delete(name);
+          adminBlocked.set(address, Date.now() + QUARTER_HOUR);
+          ops.limited("admin-key");
+          throw new HttpError(429, "Too many attempts. Please wait a little and try again.");
+        }
+        ops.eventOnce("admin_denied", 30000, "warn", "security", "A request to open the admin area was refused");
+        ops.watch("admin_denied", { limit: 5, windowMs: 15 * 60000, severity: "warning", category: "security", service: "admin", message: "Repeated refused attempts to open the admin area." });
+      }
+      throw new HttpError(404, "Not found.");
+    };
+    if (!config.admin.emails.length || config.admin.key.length < 20) deny();
+    const user = await sessionUser(req);
+    if (!user || !config.admin.emails.includes(String(user.email).toLowerCase())) deny();
+    const sent = Buffer.from(sha256("admin:" + sentKey));
+    const expected = Buffer.from(adminKeyHash);
+    if (sent.length !== expected.length || !crypto.timingSafeEqual(sent, expected)) deny();
+    ops.event("info", "admin", "Admin request", { route: req.method + " " + String(req.url || "").split("?")[0] });
+    return user;
   }
 
   // CSRF protection: every request that changes data for a signed-in person must carry a token that only this browser session can know.
@@ -432,6 +466,16 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       body: { providers: enabledProviders(config) }
     }),
     "GET /api/status": async () => ({ body: await ops.status() }),
+    "GET /api/admin/overview": async req => {
+      await requireAdmin(req);
+      return { body: { status: await ops.status(), ...(await ops.overview()), ai: { integrations: [], note: "This website has no AI service connected, so nothing is being spent." } } };
+    },
+    "GET /api/admin/logs": async req => {
+      await requireAdmin(req);
+      const query = new URL(req.url || "/", "http://localhost").searchParams;
+      const events = await ops.recentEvents({ level: query.get("level") || "", category: query.get("category") || "", q: query.get("q") || "", before: query.get("before") || "", limit: query.get("limit") || 100 });
+      return { body: { retentionDays: ops.settings.retentionDays, events } };
+    },
     "GET /api/health": async () => {
       // Each call is also recorded as an uptime check, so an outside pinger builds the availability history.
       const database = (await ops.checkDatabase("external")).ok;
@@ -474,6 +518,8 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       }
       const session = await startSession(id);
       const row = (await db.query("SELECT * FROM users WHERE id = ?", [id]))[0];
+      ops.note("signup");
+      ops.event("info", "auth", "Account created");
       return { status: 201, cookie: session.cookie, body: { user: presentUser(row), csrfToken: session.csrfToken } };
     },
     "POST /api/auth/login": async req => {
@@ -483,7 +529,12 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       limitEmail("login-email", 5, QUARTER_HOUR, email);
       const row = (await db.query("SELECT * FROM users WHERE email = ?", [email]))[0];
       const ok = await verifyPassword(String(body.password || "").slice(0, 128), row && row.password_hash ? row.password_hash : DUMMY_HASH);
-      if (!row || !row.password_hash || !ok) throw new HttpError(401, "That email and password do not match an account.");
+      if (!row || !row.password_hash || !ok) {
+        ops.note("login_failed");
+        ops.eventOnce("login_failed", 15000, "warn", "auth", "Sign-in failed");
+        throw new HttpError(401, "That email and password do not match an account.");
+      }
+      ops.event("info", "auth", "Signed in");
       const session = await startSession(row.id);
       return { cookie: session.cookie, body: { user: presentUser(row), csrfToken: session.csrfToken } };
     },
@@ -514,6 +565,7 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       await db.execute("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?", [await hashPassword(body.nextPassword), sqlDate(), user.id]);
       const token = cookies(req)[config.session.cookieName];
       await db.execute("DELETE FROM sessions WHERE user_id = ? AND id <> ?", [user.id, sha256(token)]);
+      ops.event("info", "auth", "Password changed");
       return { body: { ok: true } };
     },
     "POST /api/auth/avatar": async req => {
@@ -546,6 +598,7 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       } else if (body.confirmText !== "DELETE") throw new HttpError(400, "Type DELETE to confirm that you want the account removed.");
       await db.execute("DELETE FROM newsletter_subscribers WHERE email = ?", [normaliseEmail(user.email)]);
       await db.execute("DELETE FROM users WHERE id = ?", [user.id]);
+      ops.event("info", "auth", "Account deleted");
       return { cookie: clearCookie(), body: { ok: true } };
     },
     "POST /api/auth/forgot": async req => {
@@ -553,6 +606,8 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       const email = normaliseEmail((await readBody(req)).email);
       limitEmail("forgot-email", 3, HOUR, email);
       limitEmail("forgot-day", 6, 24 * HOUR, email);
+      ops.note("password_reset");
+      ops.eventOnce("password_reset", 10000, "info", "auth", "Password reset requested");
       if (isEmail(email)) {
         const row = (await db.query("SELECT id FROM users WHERE email = ?", [email]))[0];
         if (row) {
@@ -589,6 +644,7 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
         const input = cleanQuote(body.record);
         if (input.error) throw new HttpError(400, input.error);
         const ref = await saveRecord("quotes", "Q", user, input.value);
+        ops.note("quote_submit");
         notifyStaff("quote", ref, input.value, user);
         return { status: 201, body: { ok: true, id: ref } };
       }
@@ -596,6 +652,7 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
         const input = cleanEnquiry(body.record);
         if (input.error) throw new HttpError(400, input.error);
         const ref = await saveRecord("enquiries", "E", user, input.value);
+        ops.note("enquiry_submit");
         notifyStaff("enquiry", ref, input.value, user);
         return { status: 201, body: { ok: true, id: ref } };
       }
@@ -657,7 +714,7 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
       ? {
           "Access-Control-Allow-Origin": origin,
           "Access-Control-Allow-Credentials": "true",
-          "Access-Control-Allow-Headers": "Content-Type, X-Requested-With, X-CSRF-Token",
+          "Access-Control-Allow-Headers": "Content-Type, X-Requested-With, X-CSRF-Token, X-Admin-Key",
           "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
           "Access-Control-Max-Age": "600",
           "Vary": "Origin"

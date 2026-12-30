@@ -249,6 +249,46 @@ test("the status endpoint is public, safe to show, and each health call is recor
   await s.close();
 });
 
+const ADMIN = {ADMIN_EMAILS: "ama@example.com", ADMIN_KEY: "k".repeat(24)};
+
+test("the admin area answers Not found to everyone except the admin account with the right key", async () => {
+  const s = await start(ADMIN); const anon = s.client(), other = s.client(), admin = s.client();
+  const key = {"X-Admin-Key": ADMIN.ADMIN_KEY};
+  assert.equal((await anon("GET", "/api/admin/overview", undefined, key)).status, 404, "not signed in");
+  await other("POST", "/api/auth/signup", signupBody("kofi@example.com"));
+  assert.equal((await other("GET", "/api/admin/overview", undefined, key)).status, 404, "signed in but not an administrator");
+  await admin("POST", "/api/auth/signup", signupBody("ama@example.com"));
+  assert.equal((await admin("GET", "/api/admin/overview")).status, 404, "no key");
+  assert.equal((await admin("GET", "/api/admin/overview", undefined, {"X-Admin-Key": "wrong"})).status, 404, "wrong key");
+  const ok = await admin("GET", "/api/admin/overview", undefined, key);
+  assert.equal(ok.status, 200);
+  assert.ok(ok.data.status && Array.isArray(ok.data.restarts) && ok.data.ai.integrations.length === 0);
+  assert.ok(!JSON.stringify(ok.data).includes(ADMIN.ADMIN_KEY), "the key is never sent back");
+  const logs = await admin("GET", "/api/admin/logs?level=info&q=100%25_", undefined, key);
+  assert.equal(logs.status, 200);
+  assert.ok(Array.isArray(logs.data.events) && logs.data.retentionDays >= 30);
+  await s.close();
+});
+
+test("the admin area stays closed when no key or no admin email is configured", async () => {
+  for (const env of [{ADMIN_EMAILS: "ama@example.com"}, {ADMIN_KEY: "k".repeat(24)}, {ADMIN_EMAILS: "ama@example.com", ADMIN_KEY: "short"}]) {
+    const s = await start(env); const api = s.client();
+    await api("POST", "/api/auth/signup", signupBody("ama@example.com"));
+    assert.equal((await api("GET", "/api/admin/overview", undefined, {"X-Admin-Key": env.ADMIN_KEY || "k".repeat(24)})).status, 404);
+    await s.close();
+  }
+});
+
+test("guessing the admin key is stopped after ten tries", async () => {
+  const s = await start(ADMIN); const api = s.client();
+  await api("POST", "/api/auth/signup", signupBody("ama@example.com"));
+  let last = 0;
+  for (let i = 0; i < 12; i++) last = (await api("GET", "/api/admin/overview", undefined, {"X-Admin-Key": "guess-" + i})).status;
+  assert.equal(last, 429);
+  assert.equal((await api("GET", "/api/admin/overview", undefined, {"X-Admin-Key": ADMIN.ADMIN_KEY})).status, 429, "the right key is also refused while blocked");
+  await s.close();
+});
+
 test("newsletter signup needs the person to agree", async () => {
   const s = await start(); const api = s.client();
   assert.equal((await api("POST", "/api/newsletter", {email: "b@example.com"})).status, 400);
