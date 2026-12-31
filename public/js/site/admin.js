@@ -6,6 +6,8 @@
 let adminKey = "";
 let adminLogFilter = {level: "", q: ""};
 let adminBackupMessage = null;
+let adminRollbackTarget = null;
+let adminRollbackMessage = null;
 
 Object.assign(pages, {
   admin() {
@@ -49,6 +51,20 @@ function adminBackupBox(b) {
     <p class="muted">A backup is encrypted and downloaded to your device; it is not kept on the server. A warning email is sent if none is newer than ${b.staleDays} days.</p></div>`;
 }
 
+function adminDeployBox(x) {
+  if (!x) return "";
+  const version = x.current.commit ? `Running version: <strong>${escapeHtml(x.current.commit)}</strong>, started ${escapeHtml(statusTime(x.current.startedAt))}.` : "The running version is not reported by the host.";
+  const note = adminRollbackMessage ? `<p class="${adminRollbackMessage.ok ? "ok-text" : "err"}" role="status">${escapeHtml(adminRollbackMessage.text)}</p>` : "";
+  if (!x.configured) return `<div class="box"><h2 class="h-sec">Versions and rollback</h2><p>${version}</p><p class="err">Rollback is switched off. Set RENDER_API_KEY and RENDER_SERVICE_ID on the host.</p>${note}</div>`;
+  const rows = x.deploys.map(d => `<li><span><strong>${escapeHtml(d.commit || d.id)}</strong> ${escapeHtml(d.message)}<br><span class="muted">${escapeHtml(d.createdAt ? statusTime(d.createdAt) : "")} · ${escapeHtml(d.status.replace(/_/g, " "))}</span></span>${d.canRollBack ? `<button type="button" class="adm-pill" data-rollback="${escapeHtml(d.id)}" data-commit="${escapeHtml(d.commit || d.id)}">Roll back</button>` : ""}</li>`);
+  const confirm = adminRollbackTarget ? `<form class="enq" id="admin-rollback-form" novalidate><p><strong>Roll back to ${escapeHtml(adminRollbackTarget.commit)}?</strong> The site restarts on that older version. Database changes are not undone. Type ROLLBACK to confirm.</p>
+    <label class="field"><span>Confirmation</span><input id="admin-rollback-confirm" autocomplete="off" required></label>
+    <div class="row"><button class="btn" type="submit">Roll back now</button><button class="btn line" type="button" id="admin-rollback-cancel">Cancel</button></div></form>` : "";
+  const history = adminList(x.history.map(h => `<li><span>${escapeHtml(h.commit)} <span class="muted">${escapeHtml(statusTime(h.createdAt))}</span></span><span class="pill ${h.status === "failed" ? "bad" : "ok"}">${escapeHtml(h.status)}</span></li>`), "No rollbacks yet.");
+  return `<div class="box"><h2 class="h-sec">Versions and rollback</h2><p>${version}</p>${x.error ? `<p class="err">${escapeHtml(x.error)}</p>` : ""}${adminList(rows, "No deploys were returned.")}${confirm}${note}<h3 class="h-sub">Rollback history</h3>${history}
+    <p class="muted">Render can only roll back to a version that went live and was later replaced.</p></div>`;
+}
+
 function adminMarkup(d) {
   const s = d.status;
   const bars = s.availability.days.map(day => `<span class="st-bar ${day.percent >= 99.5 ? "up" : day.percent >= 95 ? "part" : "down"}" title="${escapeHtml(day.day)}: ${day.percent}%"></span>`).join("");
@@ -68,6 +84,7 @@ function adminMarkup(d) {
     <div class="box"><h2 class="h-sec">Rate-limit activity</h2>${limits}<p class="muted">${d.rateLimitTotalLastHour} request(s) stopped in the last hour.</p></div>
     <div class="box"><h2 class="h-sec">Server starts and crashes</h2>${restarts}</div>
     ${adminBackupBox(d.backups)}
+    ${adminDeployBox(d.deploys)}
     <div class="box"><h2 class="h-sec">AI usage and spending</h2><p class="muted">${escapeHtml(d.ai.note)}</p></div>
   </div>
   <div class="box adm-logs"><h2 class="h-sec">Logs <span class="muted">(kept ${d.events.retentionDays} days)</span></h2>
@@ -91,10 +108,10 @@ function adminLoad(message) {
   if (!root) return;
   if (!adminKey) { root.innerHTML = adminGate(message); return; }
   root.innerHTML = `<p class="muted">Loading…</p>`;
-  Promise.all([Api.get("/admin/overview", 20000, {"X-Admin-Key": adminKey}), Api.get("/admin/backups", 20000, {"X-Admin-Key": adminKey})]).then(([r, b]) => {
+  Promise.all([Api.get("/admin/overview", 20000, {"X-Admin-Key": adminKey}), Api.get("/admin/backups", 20000, {"X-Admin-Key": adminKey}), Api.get("/admin/deploys", 20000, {"X-Admin-Key": adminKey})]).then(([r, b, x]) => {
     const target = document.getElementById("admin-root");
     if (!target) return;
-    if (r.ok) r.data.backups = b.ok ? b.data : null;
+    if (r.ok) { r.data.backups = b.ok ? b.data : null; r.data.deploys = x.ok ? x.data : null; }
     if (!r.ok) { adminKey = ""; target.innerHTML = adminGate(r.status === 429 ? "Too many attempts. Please wait a little and try again." : "That did not work. Check that you are signed in with the administrator account and that the key is right."); return; }
     target.innerHTML = adminMarkup(r.data);
     adminLoadLogs();
@@ -106,6 +123,14 @@ document.addEventListener("submit", e => {
     e.preventDefault();
     adminKey = document.getElementById("admin-key").value.trim();
     adminLoad();
+  } else if (e.target.id === "admin-rollback-form") {
+    e.preventDefault();
+    const target = adminRollbackTarget;
+    Api.post("/admin/rollback", {deployId: target.id, confirm: document.getElementById("admin-rollback-confirm").value.trim()}, {"X-Admin-Key": adminKey}, 30000).then(r => {
+      adminRollbackMessage = r.ok ? {ok: true, text: r.data.message} : {ok: false, text: r.error || "The rollback could not be started."};
+      if (r.ok) adminRollbackTarget = null;
+      adminLoad();
+    });
   } else if (e.target.id === "admin-log-form") {
     e.preventDefault();
     adminLogFilter.q = document.getElementById("admin-log-q").value.trim();
@@ -131,7 +156,10 @@ document.addEventListener("click", e => {
     });
     return;
   }
-  const pill = e.target.closest && e.target.closest(".adm-pill");
+  const roll = e.target.closest && e.target.closest("[data-rollback]");
+  if (roll) { adminRollbackTarget = {id: roll.getAttribute("data-rollback"), commit: roll.getAttribute("data-commit")}; adminRollbackMessage = null; adminLoad(); return; }
+  if (e.target.id === "admin-rollback-cancel") { adminRollbackTarget = null; adminLoad(); return; }
+  const pill = e.target.closest && e.target.closest(".adm-pill:not([data-rollback])");
   if (!pill) return;
   adminLogFilter.level = pill.getAttribute("data-level");
   document.querySelectorAll(".adm-pill").forEach(p => { const on = p === pill; p.classList.toggle("on", on); p.setAttribute("aria-pressed", on); });

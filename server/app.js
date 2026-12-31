@@ -7,6 +7,7 @@ import {createRateLimiter} from "./ratelimit.js";
 import {createQueue} from "./queue.js";
 import {createOps} from "./ops.js";
 import {createBackups} from "./backup.js";
+import {createDeploys} from "./deploys.js";
 import {providerSettings, enabledProviders, newPkce, authorizeUrl, fetchProfile, safeNextPath} from "./oauth.js";
 import {text, normaliseEmail, isEmail, checkPassword, cleanProfile, cleanSignup, cleanQuote, cleanEnquiry} from "./validation.js";
 
@@ -27,7 +28,7 @@ class HttpError extends Error {
   }
 }
 
-export function createApp({db, config, mailer, fetchImpl = fetch, queue = createQueue(), ops = createOps({db, config, mailer, fetchImpl}), backups = createBackups({db, config, ops})}) {
+export function createApp({db, config, mailer, fetchImpl = fetch, queue = createQueue(), ops = createOps({db, config, mailer, fetchImpl}), backups = createBackups({db, config, ops}), deploys = createDeploys({db, config, ops, fetchImpl})}) {
   const allow = createRateLimiter();
 
   function clientIp(req) {
@@ -487,6 +488,29 @@ export function createApp({db, config, mailer, fetchImpl = fetch, queue = create
     "GET /api/admin/backups": async req => {
       await requireAdmin(req);
       return { body: { configured: backups.ready(), staleDays: Math.max(1, Number(config.backup.staleDays) || 7), runs: await backups.history() } };
+    },
+    "GET /api/admin/deploys": async req => {
+      await requireAdmin(req);
+      const body = { configured: deploys.ready(), current: deploys.current(), history: await deploys.history(), deploys: [] };
+      if (body.configured) {
+        try { body.deploys = await deploys.list(); } catch (error) { ops.event("warn", "deploy", "The deploy list could not be loaded", { status: error.status }); body.error = "Render's deploy list could not be loaded."; }
+      }
+      return { body };
+    },
+    "POST /api/admin/rollback": async req => {
+      const admin = await requireAdmin(req);
+      checkCsrf(req);
+      limit(req, "rollback", 3, HOUR, admin.id);
+      const body = await readBody(req);
+      try {
+        const started = await deploys.rollback(String(body.deployId || ""), String(body.confirm || ""));
+        return { status: 202, body: { ok: true, commit: started.commit, message: "Rollback requested. The site will restart on the older version in a few minutes." } };
+      } catch (error) {
+        if (error.notConfigured) throw new HttpError(503, error.message);
+        if (error.bad) throw new HttpError(400, error.message);
+        if (error.upstream) throw new HttpError(502, error.message);
+        throw error;
+      }
     },
     "GET /api/admin/logs": async req => {
       await requireAdmin(req);

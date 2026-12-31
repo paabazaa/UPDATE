@@ -16,6 +16,7 @@ import { createSeo } from "./seo.js";
 import { createQueue } from "./queue.js";
 import { createOps } from "./ops.js";
 import { createBackups } from "./backup.js";
+import { createDeploys } from "./deploys.js";
 
 loadEnvFile();
 const config = loadConfig();
@@ -36,7 +37,8 @@ const queue = createQueue({ concurrency: Number(process.env.MAIL_CONCURRENCY) ||
 // Structured log lines go to the host's log and, for 30 days, to the database. Alerts go to ADMIN_EMAILS (and ALERT_WEBHOOK_URL if set).
 const ops = createOps({ db, config, mailer, out: line => console.log(line) });
 const backups = createBackups({ db, config, ops });
-const apiApp = createApp({ db, config, mailer, queue, ops, backups });
+const deploys = createDeploys({ db, config, ops });
+const apiApp = createApp({ db, config, mailer, queue, ops, backups, deploys });
 
 // Find client folder
 const clientPaths = [
@@ -194,7 +196,7 @@ initDb()
   .then(() => {
     server.listen(port, () => {
       console.log(`SURGICISS full stack running on port ${port}`);
-      ops.boot().then(() => ops.start());
+      ops.boot().then(() => { ops.start(); return deploys.verifyAfterBoot(); });
       // Once a day (and a few minutes after start-up) check that a recent verified backup exists.
       setInterval(() => backups.checkFreshness().catch(() => {}), 24 * 3600000).unref();
       setTimeout(() => backups.checkFreshness().catch(() => {}), 5 * 60000).unref();

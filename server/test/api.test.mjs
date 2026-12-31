@@ -21,6 +21,7 @@ CREATE TABLE app_events (id TEXT PRIMARY KEY, created_at TEXT, level TEXT, categ
 CREATE TABLE monitor_checks (id TEXT PRIMARY KEY, checked_at TEXT, source TEXT, ok INTEGER, ms INTEGER);
 CREATE TABLE incidents (id TEXT PRIMARY KEY, started_at TEXT, resolved_at TEXT, component TEXT, severity TEXT, title TEXT, resolution TEXT);
 CREATE TABLE server_runs (id TEXT PRIMARY KEY, started_at TEXT, last_seen_at TEXT, ended_at TEXT, end_reason TEXT);
+CREATE TABLE rollback_log (id TEXT PRIMARY KEY, created_at TEXT, updated_at TEXT, target_deploy TEXT, target_commit TEXT, status TEXT, detail TEXT);
 CREATE TABLE backup_runs (id TEXT PRIMARY KEY, created_at TEXT, kind TEXT, ok INTEGER, bytes INTEGER, sha256 TEXT, tables_json TEXT, note TEXT);`;
 
 export function sqliteDatabase() {
@@ -291,6 +292,36 @@ test("an administrator can create an encrypted backup that opens with the passph
   const bare = await start(ADMIN); const other = bare.client();
   await other("POST", "/api/auth/signup", signupBody("ama@example.com"));
   assert.equal((await other("POST", "/api/admin/backup", {}, key)).status, 503, "no passphrase, no backup");
+  await bare.close();
+});
+
+test("rollback through the API needs the admin account, the key, the session check and the typed word", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({url, method: init.method});
+    if (init.method === "POST") return {ok: true, status: 201, json: async () => ({})};
+    return {ok: true, status: 200, json: async () => [{deploy: {id: "dep-old000000002", status: "deactivated", trigger: "new_commit", commit: {id: "abcdef1234567", message: "Older"}}}]};
+  };
+  const s = await start({...ADMIN, RENDER_API_KEY: "rnd_key_0123456789", RENDER_SERVICE_ID: "srv-abc123"}, fetchImpl);
+  const admin = s.client(), other = s.client();
+  const key = {"X-Admin-Key": ADMIN.ADMIN_KEY};
+  await other("POST", "/api/auth/signup", signupBody("kofi@example.com"));
+  assert.equal((await other("POST", "/api/admin/rollback", {deployId: "dep-old000000002", confirm: "ROLLBACK"}, key)).status, 404);
+  await admin("POST", "/api/auth/signup", signupBody("ama@example.com"));
+  const listed = await admin("GET", "/api/admin/deploys", undefined, key);
+  assert.equal(listed.data.configured, true);
+  assert.equal(listed.data.deploys[0].canRollBack, true);
+  assert.ok(!JSON.stringify(listed.data).includes("rnd_key"));
+  assert.equal((await admin("POST", "/api/admin/rollback", {deployId: "dep-old000000002", confirm: "yes"}, key)).status, 400);
+  assert.ok(!calls.some(c => c.method === "POST"));
+  const done = await admin("POST", "/api/admin/rollback", {deployId: "dep-old000000002", confirm: "ROLLBACK"}, key);
+  assert.equal(done.status, 202);
+  assert.ok(calls.some(c => c.method === "POST" && c.url.endsWith("/services/srv-abc123/rollback")));
+  await s.close();
+  const bare = await start(ADMIN); const a2 = bare.client();
+  await a2("POST", "/api/auth/signup", signupBody("ama@example.com"));
+  assert.equal((await a2("POST", "/api/admin/rollback", {deployId: "dep-old000000002", confirm: "ROLLBACK"}, key)).status, 503);
+  assert.equal((await a2("GET", "/api/admin/deploys", undefined, key)).data.configured, false);
   await bare.close();
 });
 

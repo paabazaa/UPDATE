@@ -42,7 +42,8 @@ export const migrations = [
     }
   },
   { id: "005-operations", sql: () => sqlFile("005-operations.sql") },
-  { id: "006-backup-history", sql: () => sqlFile("006-backup-history.sql") }
+  { id: "006-backup-history", sql: () => sqlFile("006-backup-history.sql") },
+  { id: "007-rollback-log", sql: () => sqlFile("007-rollback-log.sql") }
 ];
 
 const splitStatements = text => text
