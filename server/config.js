@@ -21,6 +21,8 @@ export function loadConfig(env = process.env) {
     },
     // The passphrase that encrypts backup files. Keep it somewhere safe: without it a backup cannot be opened.
     backup: { passphrase: String(env.BACKUP_PASSPHRASE || ""), staleDays: Number(env.BACKUP_STALE_DAYS || 7) },
+    // Needed only for the rollback button: an API key from Render (Account Settings > API Keys) and the service id (srv-...) from the service's URL.
+    render: { apiKey: String(env.RENDER_API_KEY || ""), serviceId: String(env.RENDER_SERVICE_ID || "") },
     ops: {
       retentionDays: Number(env.LOG_RETENTION_DAYS || 30),
       gapMinutes: Number(env.MONITOR_GAP_MINUTES || 15),

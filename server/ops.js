@@ -344,7 +344,8 @@ export function createOps({ db = null, config = {}, mailer = null, fetchImpl = f
       ["monitor_checks", "checked_at", 90],
       ["server_runs", "started_at", 90],
       ["incidents", "started_at", 365],
-      ["backup_runs", "created_at", 365]
+      ["backup_runs", "created_at", 365],
+      ["rollback_log", "created_at", 365]
     ];
     const removed = {};
     for (const [table, column, days] of jobs) {
